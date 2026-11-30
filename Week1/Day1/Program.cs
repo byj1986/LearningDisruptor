@@ -2,6 +2,9 @@ internal static partial class Program
 {
     private static async Task Main()
     {
+        // Windows 控制台默认代码页常为 GBK，与 UTF-8 源码中文不一致会乱码
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+
         // 请按照当天 README.md 手写练习代码。
         #region Part1 使用线程和线程处理
         // 创建和启动新线程；Join等待线程结束；Sleep暂停当前线程。暂不读旧版Thread.Abort内容。
@@ -80,8 +83,9 @@ internal static partial class Program
         // AccumulateSync();
         // AccumulateCompare();
         // AccumulateCompareV2();
-        await AccumulateCompareV3();
-
+        // await AccumulateCompareV3();
+        // await AccumulateCompareV4();
+        await AccumulateCompareV5();
         #endregion
     }
 }

@@ -128,4 +128,73 @@ internal static partial class Program
         long[] results = await Task.WhenAll(task2, task3);
         Console.WriteLine($"任务2和任务3完成，结果={results[0]}和{results[1]}");
     }
+
+    /// <summary>
+    /// 75～105分钟：边界与对照
+    /// 分别做Sleep与Delay小实验：
+    /// Sleep(500)前后打印；
+    /// 再启动Delay(500)，立刻打印主流程标记，
+    /// 最后await。
+    /// 随后在Task中抛出一个已知异常，确认等待方能收到它。
+    /// </summary>
+    /// <returns></returns>
+    private static async Task AccumulateCompareV4()
+    {
+        try
+        {
+            Console.WriteLine("主流程：开始");
+            Console.WriteLine("主流程：Sleep 已启动");
+            Thread.Sleep(500);
+            Console.WriteLine("Sleep(500)完成");
+            Task delay = Task.Delay(500);
+            Console.WriteLine("主流程：Delay 已启动，尚未 await");
+            await delay;
+            Console.WriteLine("主流程：Delay 已 await");
+            await Task.Run(ThrowException);
+            Console.WriteLine("Task.Run(ThrowException)完成");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"异常：{e.Message}");
+        }
+    }
+
+    private static void ThrowException()
+    {
+        throw new Exception("测试异常");
+    }
+
+    /// <summary>
+    /// 105～120分钟：验收与复盘
+    /// 整理四个实验的事件顺序与耗时；
+    /// 用自己的话回答本日问题。
+    /// 保存结果和运行命令，再在Release下重跑一次，不据此给出性能排名
+    /// </summary>
+    private static async Task AccumulateCompareV5()
+    {
+
+    }
+
+    private static async Task AcceptanceChecklist()
+    {
+        // 能解释 Task 是否等于线程、await 是否必然创建线程。
+        // Task不等于线程，await并非必然创建线程。
+
+        // 能区分阻塞与异步等待；程序不提前退出。
+        // 阻塞指的是线程需要等待某个操作完成，才能继续执行后续代码。
+        // 异步等待指的是线程不需要等待某个操作完成，就可以继续执行后续代码。
+        // 程序不提前退出应该指的是需要把线程设置为前台线程
+
+        // 三组场景均有实际记录；理论预期与实测结果分开填写。
+        // 三组场景：①同步/Thread/Task 求和结果是否都为 5000050000；
+        // ②两个独立 Task 用 WhenAll，主流程结束标记是否在两者都完成后；
+        // ③Sleep/Delay 约 500ms，以及 await Task.Run 抛异常后等待方能否 catch。
+        // 预测写进「预测」列，跑完再写「实际输出」；不要用实测回填预测。
+
+        // 等待、失败与停止路径有明确结束方式；能说明本实验没有验证的范围。
+        // 等待：Thread.Join / await / Task.WhenAll，主流程在工作完成后再继续。
+        // 失败：Task 内抛异常，由 await 方 catch，有明确结束打印。
+        // 停止：本练习靠 Main 自然结束，未使用 CancellationToken 取消。
+        // 未验证：Abort、真正并行加速、线程池调参、取消令牌、共享可变状态竞态等。
+    }
 }
