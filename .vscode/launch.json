@@ -7,6 +7,8 @@
             "description": "选择要调试的项目",
             "options": [
                 "Week1/Day1/bin/Debug/net10.0/Fundamentals.ConcurrencyLab.dll",
+                "Week1/Day2/bin/Debug/net10.0/Fundamentals.SharedStateLab.dll",
+                "Week1/Day3/bin/Debug/net10.0/Fundamentals.VisibilityLab.dll",
                 "Week1/Day4/bin/Debug/net10.0/Fundamentals.ChannelLab.dll",
                 "Week1/Day5/bin/Debug/net10.0/Fundamentals.RingBufferLab.dll",
                 "Week2/Day1/bin/Debug/net10.0/Disruptor.OrderPipeline.dll",

@@ -27,13 +27,15 @@
 
 | 新建位置 | 项目 | 后续使用 |
 | --- | --- | --- |
-| Week1/Day1 | Fundamentals.ConcurrencyLab | 全程第1～3天 |
+| Week1/Day1 | Fundamentals.ConcurrencyLab | 全程第1天 |
+| Week1/Day2 | Fundamentals.SharedStateLab | 全程第2天 |
+| Week1/Day3 | Fundamentals.VisibilityLab | 全程第3天 |
 | Week1/Day4 | Fundamentals.ChannelLab | 全程第4天；第5、22天回看或补充 |
 | Week1/Day5 | Fundamentals.RingBufferLab | 全程第5天 |
 | Week2/Day1 | Disruptor.OrderPipeline | 全程第6～21天及第23～25天 |
 | Week5/Day2 | Comparison.ChannelPipeline | 全程第22～25天 |
 
-使用根目录 `LearningDisruptor.sln` 打开全部项目。续用日没有 `csproj`，按当天 README 指向已有项目；自行保留各次实验记录或版本。
+使用根目录 `LearningDisruptor.sln` 打开全部项目。Week1/Day1～Day3、Day4、Day5 各自有独立 `csproj`；其余续用日按当天 README 指向已有项目；自行保留各次实验记录或版本。
 
 ## 如何使用这份计划
 
@@ -66,8 +68,8 @@
 | 全程日 | 每日入口 | 主题 | 项目 | 核心交付物与关键注意 |
 | --- | --- | --- | --- | --- |
 | 1 | [Week1/Day1](Week1/Day1/README.md) | 线程、Task 与异步 | 新建：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) | 同步/Thread/Task/Sleep vs Delay 四组实验与“启动/等待/异常接收”对照表 |
-| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | 续用：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) | 无保护、`lock`（专用 `Lock` 或共享 `object`）、`Interlocked` 三版本 10 轮结果表与交错示意 |
-| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | 续用：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) | `Volatile` 单次发布、`ManualResetEventSlim` 通知与超时、`CompareExchange` CAS 递增 |
+| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | 新建：[Fundamentals.SharedStateLab](Week1/Day2/Fundamentals.SharedStateLab.csproj) | 无保护、`lock`（专用 `Lock` 或共享 `object`）、`Interlocked` 三版本 10 轮结果表与交错示意 |
+| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | 新建：[Fundamentals.VisibilityLab](Week1/Day3/Fundamentals.VisibilityLab.csproj) | `Volatile` 单次发布、`ManualResetEventSlim` 通知与超时、`CompareExchange` CAS 递增 |
 | 4 | [Week1/Day4](Week1/Day4/README.md) | 有界队列、背压与取消 | 新建：[Fundamentals.ChannelLab](Week1/Day4/Fundamentals.ChannelLab.csproj) | 有界 Channel 正常完成（10000条）、满时等待、协作取消三组记录与计数对账 |
 | 5 | [Week1/Day5](Week1/Day5/README.md) | 环形缓冲区与基础测量 | 新建：[Fundamentals.RingBufferLab](Week1/Day5/Fundamentals.RingBufferLab.csproj)；回看：[Fundamentals.ChannelLab](Week1/Day4/Fundamentals.ChannelLab.csproj) | 单线程环形数组（容量8，空/满/回绕100条）与生产结束/消费完成两时刻 `Stopwatch` 对照 |
 

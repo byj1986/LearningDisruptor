@@ -27,8 +27,8 @@ dotnet run --project ./Week1/Day1/Fundamentals.ConcurrencyLab.csproj
 | 全程日 | 每日目录 | 主题 | 项目安排 |
 | --- | --- | --- | --- |
 | 1 | [Week1/Day1](Week1/Day1/README.md) | 线程、Task 与异步 | 新建：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) |
-| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | 续用：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) |
-| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | 续用：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) |
+| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | 新建：[Fundamentals.SharedStateLab](Week1/Day2/Fundamentals.SharedStateLab.csproj) |
+| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | 新建：[Fundamentals.VisibilityLab](Week1/Day3/Fundamentals.VisibilityLab.csproj) |
 | 4 | [Week1/Day4](Week1/Day4/README.md) | 有界队列、背压与取消 | 新建：[Fundamentals.ChannelLab](Week1/Day4/Fundamentals.ChannelLab.csproj) |
 | 5 | [Week1/Day5](Week1/Day5/README.md) | 环形缓冲区与基础测量 | 新建：[Fundamentals.RingBufferLab](Week1/Day5/Fundamentals.RingBufferLab.csproj); [Fundamentals.ChannelLab](Week1/Day4/Fundamentals.ChannelLab.csproj) |
 | 6 | [Week2/Day1](Week2/Day1/README.md) | Disruptor 最小示例 | 新建：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) |

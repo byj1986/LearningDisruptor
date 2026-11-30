@@ -4,14 +4,14 @@
 
 ## 项目
 
-继续已有项目，本目录不重复创建csproj。
+今天有新建空项目。
 
-- [Fundamentals.ConcurrencyLab](../Day1/Fundamentals.ConcurrencyLab.csproj)
+- [Fundamentals.VisibilityLab](Fundamentals.VisibilityLab.csproj)
 
 在本日目录运行：
 
 ```powershell
-dotnet run --project "../Day1/Fundamentals.ConcurrencyLab.csproj"
+dotnet run --project "Fundamentals.VisibilityLab.csproj"
 ```
 
 练习由你手写；继续已有代码时为本日实验单独命名，避免覆盖前几天的实现。
@@ -34,7 +34,7 @@ dotnet run --project "../Day1/Fundamentals.ConcurrencyLab.csproj"
 
 ## 开始前
 
-先核对全程第2天的核心验收；记录未通过项。本日复用项目位置见上方链接。
+先核对全程第2天的核心验收；记录未通过项。本日项目位置见上方链接。
 
 ## 本日核心概念
 
