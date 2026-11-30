@@ -4,11 +4,17 @@ using System.Threading.Tasks;
 public class Account
 {
     // Use `object` in versions earlier than C# 13
-    private readonly System.Threading.Lock _balanceLock = new();
+    private readonly object _balanceLock = new object();
     private decimal _balance;
 
     public Account(decimal initialBalance) => _balance = initialBalance;
 
+    /// <summary>
+    /// 取
+    /// </summary>
+    /// <param name="amount">取款金额</param>
+    /// <returns>取款金额</returns>
+    /// <exception cref="ArgumentOutOfRangeException">取款金额不能为负数</exception>
     public decimal Debit(decimal amount)
     {
         if (amount < 0)
@@ -28,6 +34,11 @@ public class Account
         return appliedAmount;
     }
 
+    /// <summary>
+    /// 存
+    /// </summary>
+    /// <param name="amount">存款金额</param>
+    /// <exception cref="ArgumentOutOfRangeException">存款金额不能为负数</exception>
     public void Credit(decimal amount)
     {
         if (amount < 0)
@@ -41,6 +52,10 @@ public class Account
         }
     }
 
+    /// <summary>
+    /// 获取余额
+    /// </summary>
+    /// <returns>余额</returns>
     public decimal GetBalance()
     {
         lock (_balanceLock)
@@ -54,18 +69,28 @@ class AccountTest
 {
     static async Task Main()
     {
+        // 创建账户并初始化余额为1000
         var account = new Account(1000);
+        // 创建100个任务
         var tasks = new Task[100];
+        // 循环创建100个任务
         for (int i = 0; i < tasks.Length; i++)
         {
+            // 创建任务
             tasks[i] = Task.Run(() => Update(account));
+            // 等待所有任务完成
         }
+        // 等待所有任务完成
         await Task.WhenAll(tasks);
+        // 获取账户余额
         Console.WriteLine($"Account's balance is {account.GetBalance()}");
-        // Output:
-        // Account's balance is 2000
+        // 输出：Account's balance is 2000
     }
 
+    /// <summary>
+    /// 更新账户余额
+    /// </summary>
+    /// <param name="account">账户</param>
     static void Update(Account account)
     {
         decimal[] amounts = [0, 2, -3, 6, -2, -1, 8, -5, 11, -6];
