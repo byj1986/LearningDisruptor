@@ -3,6 +3,18 @@ using System.Text;
 
 internal static partial class Program
 {
+    /// <summary>
+    /// 这个示例展示的是string.Intern方法的作用
+    /// string s1 = "MyTest";这样的写法会使"MyTest"默认会被 CLR 自动放入字符串驻留池（Intern Pool）
+    /// Program里写的避免使用字符串实例作为lock
+    /// 原因是导致
+    /// 1. 意外共享同一把锁
+    ///     后果1：严重的性能下降
+    ///     后果2：极难排查的死锁
+    /// 2. 动态拼接的字符串：导致根本锁不住或内存泄漏
+    ///     后果1：锁失效
+    ///     后果2：驻留池中的字符串在进程退出前永远不会被GC回收
+    /// </summary>
     static void StringInternSample()
     {
         // Sample for String.Intern(String)

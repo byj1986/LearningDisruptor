@@ -1,46 +1,204 @@
 {
     "version": "0.2.0",
-    "inputs": [
-        {
-            "id": "program",
-            "type": "pickString",
-            "description": "选择要调试的项目",
-            "options": [
-                "Week1/Day1/bin/Debug/net10.0/ConcurrencyLab.dll",
-                "Week1/Day2/bin/Debug/net10.0/SharedStateLab.dll",
-                "Week1/Day3/bin/Debug/net10.0/VisibilityLab.dll",
-                "Week1/Day4/bin/Debug/net10.0/ChannelLab.dll",
-                "Week1/Day5/bin/Debug/net10.0/RingBufferLab.dll",
-                "Week2/Day1/bin/Debug/net10.0/OrderPipeline.dll",
-                "Week2/Day2/bin/Debug/net10.0/PublishProtocolLab.dll",
-                "Week2/Day3/bin/Debug/net10.0/SequenceWrapLab.dll",
-                "Week2/Day4/bin/Debug/net10.0/BatchingLab.dll",
-                "Week2/Day5/bin/Debug/net10.0/BackpressureLab.dll",
-                "Week3/Day1/bin/Debug/net10.0/MulticastLab.dll",
-                "Week3/Day2/bin/Debug/net10.0/SerialPipelineLab.dll",
-                "Week3/Day3/bin/Debug/net10.0/DiamondPipelineLab.dll",
-                "Week3/Day4/bin/Debug/net10.0/MultiProducerLab.dll",
-                "Week3/Day5/bin/Debug/net10.0/ExceptionShutdownLab.dll",
-                "Week4/Day1/bin/Debug/net10.0/RingBufferInternalsLab.dll",
-                "Week4/Day2/bin/Debug/net10.0/SingleSequencerLab.dll",
-                "Week4/Day3/bin/Debug/net10.0/MultiSequencerLab.dll",
-                "Week4/Day4/bin/Debug/net10.0/EventProcessorLab.dll",
-                "Week4/Day5/bin/Debug/net10.0/WaitStrategyLab.dll",
-                "Week5/Day1/bin/Debug/net10.0/FullOrderPipeline.dll",
-                "Week5/Day2/bin/Debug/net10.0/ChannelPipeline.dll",
-                "Week5/Day3/bin/Debug/net10.0/ThroughputBenchmark.dll",
-                "Week5/Day4/bin/Debug/net10.0/LatencyBurstBenchmark.dll",
-                "Week5/Day5/bin/Debug/net10.0/SelectionReview.dll"
-            ]
-        }
-    ],
     "configurations": [
         {
-            "name": "调试",
+            "name": "Week1/Day1 - ConcurrencyLab",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "build",
-            "program": "${workspaceFolder}/${input:program}",
+            "preLaunchTask": "build:Week1/Day1",
+            "program": "${workspaceFolder}/Week1/Day1/bin/Debug/net10.0/ConcurrencyLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week1/Day2 - SharedStateLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week1/Day2",
+            "program": "${workspaceFolder}/Week1/Day2/bin/Debug/net10.0/SharedStateLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week1/Day3 - VisibilityLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week1/Day3",
+            "program": "${workspaceFolder}/Week1/Day3/bin/Debug/net10.0/VisibilityLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week1/Day4 - ChannelLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week1/Day4",
+            "program": "${workspaceFolder}/Week1/Day4/bin/Debug/net10.0/ChannelLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week1/Day5 - RingBufferLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week1/Day5",
+            "program": "${workspaceFolder}/Week1/Day5/bin/Debug/net10.0/RingBufferLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week2/Day1 - OrderPipeline",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week2/Day1",
+            "program": "${workspaceFolder}/Week2/Day1/bin/Debug/net10.0/OrderPipeline.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week2/Day2 - PublishProtocolLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week2/Day2",
+            "program": "${workspaceFolder}/Week2/Day2/bin/Debug/net10.0/PublishProtocolLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week2/Day3 - SequenceWrapLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week2/Day3",
+            "program": "${workspaceFolder}/Week2/Day3/bin/Debug/net10.0/SequenceWrapLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week2/Day4 - BatchingLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week2/Day4",
+            "program": "${workspaceFolder}/Week2/Day4/bin/Debug/net10.0/BatchingLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week2/Day5 - BackpressureLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week2/Day5",
+            "program": "${workspaceFolder}/Week2/Day5/bin/Debug/net10.0/BackpressureLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week3/Day1 - MulticastLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week3/Day1",
+            "program": "${workspaceFolder}/Week3/Day1/bin/Debug/net10.0/MulticastLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week3/Day2 - SerialPipelineLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week3/Day2",
+            "program": "${workspaceFolder}/Week3/Day2/bin/Debug/net10.0/SerialPipelineLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week3/Day3 - DiamondPipelineLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week3/Day3",
+            "program": "${workspaceFolder}/Week3/Day3/bin/Debug/net10.0/DiamondPipelineLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week3/Day4 - MultiProducerLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week3/Day4",
+            "program": "${workspaceFolder}/Week3/Day4/bin/Debug/net10.0/MultiProducerLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week3/Day5 - ExceptionShutdownLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week3/Day5",
+            "program": "${workspaceFolder}/Week3/Day5/bin/Debug/net10.0/ExceptionShutdownLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week4/Day1 - RingBufferInternalsLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week4/Day1",
+            "program": "${workspaceFolder}/Week4/Day1/bin/Debug/net10.0/RingBufferInternalsLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week4/Day2 - SingleSequencerLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week4/Day2",
+            "program": "${workspaceFolder}/Week4/Day2/bin/Debug/net10.0/SingleSequencerLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week4/Day3 - MultiSequencerLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week4/Day3",
+            "program": "${workspaceFolder}/Week4/Day3/bin/Debug/net10.0/MultiSequencerLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week4/Day4 - EventProcessorLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week4/Day4",
+            "program": "${workspaceFolder}/Week4/Day4/bin/Debug/net10.0/EventProcessorLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week4/Day5 - WaitStrategyLab",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week4/Day5",
+            "program": "${workspaceFolder}/Week4/Day5/bin/Debug/net10.0/WaitStrategyLab.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week5/Day1 - FullOrderPipeline",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week5/Day1",
+            "program": "${workspaceFolder}/Week5/Day1/bin/Debug/net10.0/FullOrderPipeline.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week5/Day2 - ChannelPipeline",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week5/Day2",
+            "program": "${workspaceFolder}/Week5/Day2/bin/Debug/net10.0/ChannelPipeline.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week5/Day3 - ThroughputBenchmark",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week5/Day3",
+            "program": "${workspaceFolder}/Week5/Day3/bin/Debug/net10.0/ThroughputBenchmark.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week5/Day4 - LatencyBurstBenchmark",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week5/Day4",
+            "program": "${workspaceFolder}/Week5/Day4/bin/Debug/net10.0/LatencyBurstBenchmark.dll",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Week5/Day5 - SelectionReview",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build:Week5/Day5",
+            "program": "${workspaceFolder}/Week5/Day5/bin/Debug/net10.0/SelectionReview.dll",
             "console": "integratedTerminal"
         }
     ]
