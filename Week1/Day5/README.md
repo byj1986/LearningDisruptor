@@ -6,14 +6,14 @@
 
 今天有新建空项目。
 
-- [Fundamentals.RingBufferLab](Fundamentals.RingBufferLab.csproj)
-- [Fundamentals.ChannelLab](../Day4/Fundamentals.ChannelLab.csproj)
+- [RingBufferLab](RingBufferLab.csproj)
+- [ChannelLab](../Day4/ChannelLab.csproj)
 
 在本日目录运行：
 
 ```powershell
-dotnet run --project "Fundamentals.RingBufferLab.csproj"
-dotnet run --project "../Day4/Fundamentals.ChannelLab.csproj"
+dotnet run --project "RingBufferLab.csproj"
+dotnet run --project "../Day4/ChannelLab.csproj"
 ```
 
 练习由你手写；继续已有代码时为本日实验单独命名，避免覆盖前几天的实现。

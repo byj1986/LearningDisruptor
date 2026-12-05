@@ -6,12 +6,12 @@
 
 今天有新建空项目。
 
-- [Fundamentals.ConcurrencyLab](Fundamentals.ConcurrencyLab.csproj)
+- [ConcurrencyLab](ConcurrencyLab.csproj)
 
 在本日目录运行：
 
 ```powershell
-dotnet run --project "Fundamentals.ConcurrencyLab.csproj"
+dotnet run --project "ConcurrencyLab.csproj"
 ```
 
 练习由你手写；继续已有代码时为本日实验单独命名，避免覆盖前几天的实现。

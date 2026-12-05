@@ -6,12 +6,12 @@
 
 今天有新建空项目。
 
-- [Disruptor.OrderPipeline](Disruptor.OrderPipeline.csproj)
+- [OrderPipeline](OrderPipeline.csproj)
 
 在本日目录运行：
 
 ```powershell
-dotnet run --project "Disruptor.OrderPipeline.csproj"
+dotnet run --project "OrderPipeline.csproj"
 ```
 
 练习由你手写；继续已有代码时为本日实验单独命名，避免覆盖前几天的实现。

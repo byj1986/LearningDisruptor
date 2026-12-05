@@ -6,12 +6,12 @@
 
 今天有新建空项目。
 
-- [Comparison.ChannelPipeline](Comparison.ChannelPipeline.csproj)
+- [ChannelPipeline](ChannelPipeline.csproj)
 
 在本日目录运行：
 
 ```powershell
-dotnet run --project "Comparison.ChannelPipeline.csproj"
+dotnet run --project "ChannelPipeline.csproj"
 ```
 
 练习由你手写；继续已有代码时为本日实验单独命名，避免覆盖前几天的实现。

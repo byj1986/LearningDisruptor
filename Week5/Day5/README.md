@@ -4,16 +4,16 @@
 
 ## 项目
 
-继续已有项目，本目录不重复创建csproj。
+今天有新建空项目（亦可回看对照已有项目）。
 
-- [Disruptor.OrderPipeline](../../Week2/Day1/Disruptor.OrderPipeline.csproj)
-- [Comparison.ChannelPipeline](../Day2/Comparison.ChannelPipeline.csproj)
+- [SelectionReview](SelectionReview.csproj)
+- [FullOrderPipeline](../Day1/FullOrderPipeline.csproj)
+- [ChannelPipeline](../Day2/ChannelPipeline.csproj)
 
 在本日目录运行：
 
 ```powershell
-dotnet run --project "../../Week2/Day1/Disruptor.OrderPipeline.csproj"
-dotnet run --project "../Day2/Comparison.ChannelPipeline.csproj"
+dotnet run --project "SelectionReview.csproj"
 ```
 
 练习由你手写；继续已有代码时为本日实验单独命名，避免覆盖前几天的实现。

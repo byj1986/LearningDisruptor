@@ -9,7 +9,7 @@
 ## 环境与阅读资料
 
 - 空项目目标框架均为 `net10.0`，使用本机已安装的 .NET 10+ SDK 构建（当前仓库未配置 `global.json`，只要本机装有对应或更高版本 SDK 与 `net10.0` 运行时即可构建运行）。
-- `Disruptor.OrderPipeline` 项目已声明 `Disruptor 6.0.1` 依赖。首次构建需要 NuGet 还原；源码与 API 一律以 6.0.1 为准。
+- Week2～Week4 及 Week5/Day1、Day3～Day5 项目已声明 `Disruptor 6.0.1` 依赖。首次构建需要 NuGet 还原；源码与 API 一律以 6.0.1 为准。
 - 所有 `Program.cs` 初始仅有空 `Main` 入口和提示注释；不包含任何练习实现、订单模型或处理器。
 - 核心阅读采用免费官方文章：[全部25天阅读索引、章节对照及复习笔记](阅读资料.md)。各日 README 也直接给出当天结构化阅读表。
 - 选读：[《Pro .NET Memory Management》第2版](https://link.springer.com/book/10.1007/979-8-8688-0453-3)，用于性能和内存进阶。
@@ -23,19 +23,12 @@
 - **正常全有效对照规格**（第22～24天吞吐/延迟主对照）：订单编号 `0 .. N-1`，每条金额 `100` 分、有效费用 `10` 分（例如 `N = 100000` 时编号和 `4999950000`、总金额 `10000000` 分、总费用 `1000000` 分）。
 - **含无效订单校验规格**（第12、13天及第21、22天无效样本对照）：订单编号能被 `10` 整除则判定无效（费用清零为 `0`），其余为有效订单（费用 `10` 分；例如 `0..19` 为有效 `18`、无效 `2`、费用 `180` 分；`0..999` 为有效 `900`、无效 `100`、有效金额 `90000` 分、费用 `9000` 分）。
 
-## 项目与复用安排
+## 项目安排
 
-| 新建位置 | 项目 | 后续使用 |
-| --- | --- | --- |
-| Week1/Day1 | Fundamentals.ConcurrencyLab | 全程第1天 |
-| Week1/Day2 | Fundamentals.SharedStateLab | 全程第2天 |
-| Week1/Day3 | Fundamentals.VisibilityLab | 全程第3天 |
-| Week1/Day4 | Fundamentals.ChannelLab | 全程第4天；第5、22天回看或补充 |
-| Week1/Day5 | Fundamentals.RingBufferLab | 全程第5天 |
-| Week2/Day1 | Disruptor.OrderPipeline | 全程第6～21天及第23～25天 |
-| Week5/Day2 | Comparison.ChannelPipeline | 全程第22～25天 |
+全部 25 个 `WeekM/DayN` 目录各自拥有独立的 `csproj` 与空 `Program.cs`（统一加入根目录 `LearningDisruptor.sln`），无须在同一项目中覆盖往日实验；需要沿用或对照前一日实现时，可直接参考对应目录代码。
 
-使用根目录 `LearningDisruptor.sln` 打开全部项目。Week1/Day1～Day3、Day4、Day5 各自有独立 `csproj`；其余续用日按当天 README 指向已有项目；自行保留各次实验记录或版本。
+- **Week1（Day1～Day5）与 Week5/Day2（`ChannelPipeline`）**：仅依赖 .NET 10 自带库。
+- **Week2～Week4（Day1～Day5）与 Week5/Day1、Day3～Day5**：已声明 `Disruptor 6.0.1` 依赖。
 
 ## 如何使用这份计划
 
@@ -67,11 +60,11 @@
 
 | 全程日 | 每日入口 | 主题 | 项目 | 核心交付物与关键注意 |
 | --- | --- | --- | --- | --- |
-| 1 | [Week1/Day1](Week1/Day1/README.md) | 线程、Task 与异步 | 新建：[Fundamentals.ConcurrencyLab](Week1/Day1/Fundamentals.ConcurrencyLab.csproj) | 同步/Thread/Task/Sleep vs Delay 四组实验与“启动/等待/异常接收”对照表 |
-| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | 新建：[Fundamentals.SharedStateLab](Week1/Day2/Fundamentals.SharedStateLab.csproj) | 无保护、`lock`（专用 `Lock` 或共享 `object`）、`Interlocked` 三版本 10 轮结果表与交错示意 |
-| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | 新建：[Fundamentals.VisibilityLab](Week1/Day3/Fundamentals.VisibilityLab.csproj) | `Volatile` 单次发布、`ManualResetEventSlim` 通知与超时、`CompareExchange` CAS 递增 |
-| 4 | [Week1/Day4](Week1/Day4/README.md) | 有界队列、背压与取消 | 新建：[Fundamentals.ChannelLab](Week1/Day4/Fundamentals.ChannelLab.csproj) | 有界 Channel 正常完成（10000条）、满时等待、协作取消三组记录与计数对账 |
-| 5 | [Week1/Day5](Week1/Day5/README.md) | 环形缓冲区与基础测量 | 新建：[Fundamentals.RingBufferLab](Week1/Day5/Fundamentals.RingBufferLab.csproj)；回看：[Fundamentals.ChannelLab](Week1/Day4/Fundamentals.ChannelLab.csproj) | 单线程环形数组（容量8，空/满/回绕100条）与生产结束/消费完成两时刻 `Stopwatch` 对照 |
+| 1 | [Week1/Day1](Week1/Day1/README.md) | 线程、Task 与异步 | [ConcurrencyLab](Week1/Day1/ConcurrencyLab.csproj) | 同步/Thread/Task/Sleep vs Delay 四组实验与“启动/等待/异常接收”对照表 |
+| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | [SharedStateLab](Week1/Day2/SharedStateLab.csproj) | 无保护、`lock`（专用 `Lock` 或共享 `object`）、`Interlocked` 三版本 10 轮结果表与交错示意 |
+| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | [VisibilityLab](Week1/Day3/VisibilityLab.csproj) | `Volatile` 单次发布、`ManualResetEventSlim` 通知与超时、`CompareExchange` CAS 递增 |
+| 4 | [Week1/Day4](Week1/Day4/README.md) | 有界队列、背压与取消 | [ChannelLab](Week1/Day4/ChannelLab.csproj) | 有界 Channel 正常完成（10000条）、满时等待、协作取消三组记录与计数对账 |
+| 5 | [Week1/Day5](Week1/Day5/README.md) | 环形缓冲区与基础测量 | [RingBufferLab](Week1/Day5/RingBufferLab.csproj)；回看：[ChannelLab](Week1/Day4/ChannelLab.csproj) | 单线程环形数组（容量8，空/满/回绕100条）与生产结束/消费完成两时刻 `Stopwatch` 对照 |
 
 ## Week2：掌握 Disruptor 基本流程
 
@@ -79,11 +72,11 @@
 
 | 全程日 | 每日入口 | 主题 | 项目 | 核心交付物与关键注意 |
 | --- | --- | --- | --- | --- |
-| 6 | [Week2/Day1](Week2/Day1/README.md) | Disruptor 最小示例 | 新建：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 最小订单流程与 0/10/100000 条校验；显式传 `ProducerType.Single` |
-| 7 | [Week2/Day2](Week2/Day2/README.md) | 申请、填写、发布 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 显式 `Next/Publish` 与 `PublishEvent()` 作用域对照；取得前拒绝 vs 取得后填充失败对账 |
-| 8 | [Week2/Day3](Week2/Day3/README.md) | 序号、回绕与对象复用 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 容量8序号下标表、槽位引用与独立副本对照、可选字段清理规则 |
-| 9 | [Week2/Day4](Week2/Day4/README.md) | 批量发布与消费批次 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | `N=100003`、`batch=1/16/64` 尾批校验与消费批次分布；注意 `Next(n)` 返回上界 `hi` |
-| 10 | [Week2/Day5](Week2/Day5/README.md) | 缓冲区满与背压 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 容量8满时等待、`RingBuffer.TryNext` / `TryPublishEvent()` 与截止重试业务分类对账 |
+| 6 | [Week2/Day1](Week2/Day1/README.md) | Disruptor 最小示例 | [OrderPipeline](Week2/Day1/OrderPipeline.csproj) | 最小订单流程与 0/10/100000 条校验；显式传 `ProducerType.Single` |
+| 7 | [Week2/Day2](Week2/Day2/README.md) | 申请、填写、发布 | [PublishProtocolLab](Week2/Day2/PublishProtocolLab.csproj) | 显式 `Next/Publish` 与 `PublishEvent()` 作用域对照；取得前拒绝 vs 取得后填充失败对账 |
+| 8 | [Week2/Day3](Week2/Day3/README.md) | 序号、回绕与对象复用 | [SequenceWrapLab](Week2/Day3/SequenceWrapLab.csproj) | 容量8序号下标表、槽位引用与独立副本对照、可选字段清理规则 |
+| 9 | [Week2/Day4](Week2/Day4/README.md) | 批量发布与消费批次 | [BatchingLab](Week2/Day4/BatchingLab.csproj) | `N=100003`、`batch=1/16/64` 尾批校验与消费批次分布；注意 `Next(n)` 返回上界 `hi` |
+| 10 | [Week2/Day5](Week2/Day5/README.md) | 缓冲区满与背压 | [BackpressureLab](Week2/Day5/BackpressureLab.csproj) | 容量8满时等待、`RingBuffer.TryNext` / `TryPublishEvent()` 与截止重试业务分类对账 |
 
 ## Week3：消费拓扑、多生产者与异常
 
@@ -91,11 +84,11 @@
 
 | 全程日 | 每日入口 | 主题 | 项目 | 核心交付物与关键注意 |
 | --- | --- | --- | --- | --- |
-| 11 | [Week3/Day1](Week3/Day1/README.md) | 广播消费 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 广播拓扑（10000条，A/B 各收到 10000 条）、两完成时刻、慢分支容量约束 |
-| 12 | [Week3/Day2](Week3/Day2/README.md) | 串行处理流水线 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | A校验→B费用→C汇总（0～999，有效900/无效100，费用9000分）、字段所有权表与单线程对账 |
-| 13 | [Week3/Day3](Week3/Day3/README.md) | 菱形依赖 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 并行分支 A/B 汇合到 C、分别暂停 A/B 验证汇合屏障、与串行版对账 |
-| 14 | [Week3/Day4](Week3/Day4/README.md) | 多生产者 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 切为显式 `ProducerType.Multi`、双生产者 2×50000 三轮唯一性与局部顺序校验 |
-| 15 | [Week3/Day5](Week3/Day5/README.md) | 异常策略与正常关闭 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 继续策略、停止策略、关闭超时（`TimeoutException`）与四条退出路径终态对账 |
+| 11 | [Week3/Day1](Week3/Day1/README.md) | 广播消费 | [MulticastLab](Week3/Day1/MulticastLab.csproj) | 广播拓扑（10000条，A/B 各收到 10000 条）、两完成时刻、慢分支容量约束 |
+| 12 | [Week3/Day2](Week3/Day2/README.md) | 串行处理流水线 | [SerialPipelineLab](Week3/Day2/SerialPipelineLab.csproj) | A校验→B费用→C汇总（0～999，有效900/无效100，费用9000分）、字段所有权表与单线程对账 |
+| 13 | [Week3/Day3](Week3/Day3/README.md) | 菱形依赖 | [DiamondPipelineLab](Week3/Day3/DiamondPipelineLab.csproj) | 并行分支 A/B 汇合到 C、分别暂停 A/B 验证汇合屏障、与串行版对账 |
+| 14 | [Week3/Day4](Week3/Day4/README.md) | 多生产者 | [MultiProducerLab](Week3/Day4/MultiProducerLab.csproj) | 切为显式 `ProducerType.Multi`、双生产者 2×50000 三轮唯一性与局部顺序校验 |
+| 15 | [Week3/Day5](Week3/Day5/README.md) | 异常策略与正常关闭 | [ExceptionShutdownLab](Week3/Day5/ExceptionShutdownLab.csproj) | 继续策略、停止策略、关闭超时（`TimeoutException`）与四条退出路径终态对账 |
 
 ## Week4：阅读核心源码
 
@@ -103,11 +96,11 @@
 
 | 全程日 | 每日入口 | 主题 | 项目 | 核心交付物与关键注意 |
 | --- | --- | --- | --- | --- |
-| 16 | [Week4/Day1](Week4/Day1/README.md) | RingBuffer 与 Sequence 源码 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 版本提交记录、4个以上源码定位点、工厂计数与业务分配来源对照 |
-| 17 | [Week4/Day2](Week4/Day2/README.md) | 单生产者序号协调 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | `SingleProducerSequencer` 边界推演表、独立 gating 模型验证与 `Next→Publish` 流程图 |
-| 18 | [Week4/Day3](Week4/Day3/README.md) | 多生产者序号协调 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | `MultiProducerSequencer` 双生产者发布缺口时间线与 `GetHighestPublishedSequence` 源码对应 |
-| 19 | [Week4/Day4](Week4/Day4/README.md) | 消费者处理循环 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 精读 6.0.1 `EventProcessor`（非 `BatchEventProcessor`），输出12行主循环说明与异常/停止分支 |
-| 20 | [Week4/Day5](Week4/Day5/README.md) | 等待策略 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | `Blocking` / `Yielding` / `BusySpin` 源码差异表与空闲/低速/突发/依赖等待 CPU 矩阵 |
+| 16 | [Week4/Day1](Week4/Day1/README.md) | RingBuffer 与 Sequence 源码 | [RingBufferInternalsLab](Week4/Day1/RingBufferInternalsLab.csproj) | 版本提交记录、4个以上源码定位点、工厂计数与业务分配来源对照 |
+| 17 | [Week4/Day2](Week4/Day2/README.md) | 单生产者序号协调 | [SingleSequencerLab](Week4/Day2/SingleSequencerLab.csproj) | `SingleProducerSequencer` 边界推演表、独立 gating 模型验证与 `Next→Publish` 流程图 |
+| 18 | [Week4/Day3](Week4/Day3/README.md) | 多生产者序号协调 | [MultiSequencerLab](Week4/Day3/MultiSequencerLab.csproj) | `MultiProducerSequencer` 双生产者发布缺口时间线与 `GetHighestPublishedSequence` 源码对应 |
+| 19 | [Week4/Day4](Week4/Day4/README.md) | 消费者处理循环 | [EventProcessorLab](Week4/Day4/EventProcessorLab.csproj) | 精读 6.0.1 `EventProcessor`（非 `BatchEventProcessor`），输出12行主循环说明与异常/停止分支 |
+| 20 | [Week4/Day5](Week4/Day5/README.md) | 等待策略 | [WaitStrategyLab](Week4/Day5/WaitStrategyLab.csproj) | `Blocking` / `Yielding` / `BusySpin` 源码差异表与空闲/低速/突发/依赖等待 CPU 矩阵 |
 
 ## Week5：项目整理与性能实验
 
@@ -115,11 +108,11 @@
 
 | 全程日 | 每日入口 | 主题 | 项目 | 核心交付物与关键注意 |
 | --- | --- | --- | --- | --- |
-| 21 | [Week5/Day1](Week5/Day1/README.md) | 整理完整订单项目 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj) | 可配置入口、四命名场景（正常/无效/慢/突发）与固定对照业务规格 |
-| 22 | [Week5/Day2](Week5/Day2/README.md) | Channel 对照实现 | 新建：[Comparison.ChannelPipeline](Week5/Day2/Comparison.ChannelPipeline.csproj) | 等价单写单读 Channel 实现、正确性对账；明确 Channel 载荷类型（推荐 `readonly record struct` 或与 `class` 分组） |
-| 23 | [Week5/Day3](Week5/Day3/README.md) | 吞吐量与分配测量 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj)；[Comparison.ChannelPipeline](Week5/Day2/Comparison.ChannelPipeline.csproj) | 2实现×5轮原始数据（预热5秒+测量≥10秒含排空）；锁定 `ProducerType.Single`、具体 `IWaitStrategy` 与载荷类型 |
-| 24 | [Week5/Day4](Week5/Day4/README.md) | 延迟、容量与突发流量 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj)；[Comparison.ChannelPipeline](Week5/Day2/Comparison.ChannelPipeline.csproj) | 最近秩百分位自检、三负载与容量（1024 vs 16384）对照；Windows 固定速率发压改用 `Stopwatch` 节拍而非 `Sleep`/`Delay` |
-| 25 | [Week5/Day5](Week5/Day5/README.md) | 复盘与选型报告 | 续用：[Disruptor.OrderPipeline](Week2/Day1/Disruptor.OrderPipeline.csproj)；[Comparison.ChannelPipeline](Week5/Day2/Comparison.ChannelPipeline.csproj) | 五类关键场景回归、性能复现校验、一页选型结论与可独立复现文档 |
+| 21 | [Week5/Day1](Week5/Day1/README.md) | 整理完整订单项目 | [FullOrderPipeline](Week5/Day1/FullOrderPipeline.csproj) | 可配置入口、四命名场景（正常/无效/慢/突发）与固定对照业务规格 |
+| 22 | [Week5/Day2](Week5/Day2/README.md) | Channel 对照实现 | [ChannelPipeline](Week5/Day2/ChannelPipeline.csproj) | 等价单写单读 Channel 实现、正确性对账；明确 Channel 载荷类型（推荐 `readonly record struct` 或与 `class` 分组） |
+| 23 | [Week5/Day3](Week5/Day3/README.md) | 吞吐量与分配测量 | [ThroughputBenchmark](Week5/Day3/ThroughputBenchmark.csproj) | 2实现×5轮原始数据（预热5秒+测量≥10秒含排空）；锁定 `ProducerType.Single`、具体 `IWaitStrategy` 与载荷类型 |
+| 24 | [Week5/Day4](Week5/Day4/README.md) | 延迟、容量与突发流量 | [LatencyBurstBenchmark](Week5/Day4/LatencyBurstBenchmark.csproj) | 最近秩百分位自检、三负载与容量（1024 vs 16384）对照；Windows 固定速率发压改用 `Stopwatch` 节拍而非 `Sleep`/`Delay` |
+| 25 | [Week5/Day5](Week5/Day5/README.md) | 复盘与选型报告 | [SelectionReview](Week5/Day5/SelectionReview.csproj) | 五类关键场景回归、性能复现校验、一页选型结论与可独立复现文档 |
 
 ---
 
