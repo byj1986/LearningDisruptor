@@ -7,7 +7,7 @@
             "request": "launch",
             "preLaunchTask": "build:Week1/Day1",
             "program": "${workspaceFolder}/Week1/Day1/bin/Debug/net10.0/ConcurrencyLab.dll",
-            "console": "integratedTerminal"
+            "console": "externalTerminal"
         },
         {
             "name": "Week1/Day2 - SharedStateLab",
@@ -15,7 +15,7 @@
             "request": "launch",
             "preLaunchTask": "build:Week1/Day2",
             "program": "${workspaceFolder}/Week1/Day2/bin/Debug/net10.0/SharedStateLab.dll",
-            "console": "integratedTerminal"
+            "console": "externalTerminal"
         },
         {
             "name": "Week1/Day3 - VisibilityLab",

@@ -11,8 +11,25 @@ internal static partial class Program
         // Type 实例，因为它们可能由 typeof 运算符或反射获取。
         // 字符串实例，包括字符串文本，因为它们可能是驻留字符串。
 
-        StringInternSample();
+        // 驻留字符串示例
+        // StringInternSample();
 
+        // 操纵账户示例
+        // await ManipulateAccount();
+
+        // 互斥锁示例
+        // InterlockedExchangeSample();
+
+        // in使用示例
+        // InUseage();
+
+        #region WaitHandle 类和轻型同步类型
+        WaitHandleSample();
+        #endregion
+    }
+
+    static async Task ManipulateAccount()
+    {
         // 创建账户并初始化余额为1000
         var account = new Account(1000);
         // 创建100个任务
@@ -22,7 +39,6 @@ internal static partial class Program
         {
             // 创建任务
             tasks[i] = Task.Run(() => Update(account));
-            // 等待所有任务完成
         }
         // 等待所有任务完成
         await Task.WhenAll(tasks);
