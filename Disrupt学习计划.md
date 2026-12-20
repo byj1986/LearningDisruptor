@@ -4,13 +4,13 @@
 
 默认已掌握C#基本语法、类、接口、泛型和委托。每天按准备预测10分钟、定向阅读20分钟、最小实验20分钟、扩展实现25分钟、边界对照30分钟、验收复盘15分钟推进。以验收结果推进，未通过就用下一学习日补齐。
 
-本文件为**全局总纲与索引**；为避免多处维护导致文案或数值漂移，每日完整120分钟执行步骤、阅读表、3组验证场景、排错提示、验收清单、自测题及空白实验表均统一以对应 `WeekM/DayN/README.md` 为**单一事实源**。`WeekM/DayN` 的 `DayN` 是当周第1～5天，下文同时标注全程第1～25天。
+从[课程目录](README.md)进入当天讲义。这里统一业务规则、版本和每周目标；具体步骤、阅读范围、实验记录表和折叠自测答案以每天的 `WeekM/DayN/README.md` 为准。`DayN` 是当周第 1～5 天，“全程日”则连续编号到 25。
 
 ## 环境与阅读资料
 
-- 空项目目标框架均为 `net10.0`，使用本机已安装的 .NET 10+ SDK 构建（当前仓库未配置 `global.json`，只要本机装有对应或更高版本 SDK 与 `net10.0` 运行时即可构建运行）。
+- 目标框架均为 `net10.0`，使用支持该目标的 .NET SDK 构建，并确认有对应运行时。仓库未配置 `global.json`，复现实验时保留 `dotnet --info` 输出。
 - Week2～Week4 及 Week5/Day1、Day3～Day5 项目已声明 `Disruptor 6.0.1` 依赖。首次构建需要 NuGet 还原；源码与 API 一律以 6.0.1 为准。
-- 所有 `Program.cs` 初始仅有空 `Main` 入口和提示注释；不包含任何练习实现、订单模型或处理器。
+- 第 1、2 天已有示例，先按讲义确认 `Main` 中启用的方法。其余练习从空入口开始；订单模型、处理器和测量逻辑由你手写。
 - 核心阅读采用免费官方文章：[全部25天阅读索引、章节对照及复习笔记](阅读资料.md)。各日 README 也直接给出当天结构化阅读表。
 - 选读：[《Pro .NET Memory Management》第2版](https://link.springer.com/book/10.1007/979-8-8688-0453-3)，用于性能和内存进阶。
 
@@ -21,11 +21,13 @@
 第12、13天以及第21～24天跨实现对照统一使用两套明确规格，避免跨天漂移：
 
 - **正常全有效对照规格**（第22～24天吞吐/延迟主对照）：订单编号 `0 .. N-1`，每条金额 `100` 分、有效费用 `10` 分（例如 `N = 100000` 时编号和 `4999950000`、总金额 `10000000` 分、总费用 `1000000` 分）。
-- **含无效订单校验规格**（第12、13天及第21、22天无效样本对照）：订单编号能被 `10` 整除则判定无效（费用清零为 `0`），其余为有效订单（费用 `10` 分；例如 `0..19` 为有效 `18`、无效 `2`、费用 `180` 分；`0..999` 为有效 `900`、无效 `100`、有效金额 `90000` 分、费用 `9000` 分）。
+- **含无效订单校验规格**：编号能被 `10` 整除则无效（包括 0），对最终费用贡献 `0` 分，其余每笔 `10` 分。`0..19` 为有效 `18`、无效 `2`、费用 `180` 分；`0..999` 为有效 `900`、无效 `100`、有效金额 `90000` 分、费用 `9000` 分。第 12 天串行阶段直接清零无效订单费用；第 13 天并行分支先独立算候选费用，由汇合阶段根据有效性决定是否计入。
+
+区分两种“无效”：**填充失败**时，已申请槽位必须完成发布，但消费者不能用半成品做业务计算；**业务校验不通过**时，数据完整，校验阶段照常处理并把结果交给下游。拒绝、发布、成功、失败、未完成要按当天定义分别记账。
 
 ## 项目安排
 
-全部 25 个 `WeekM/DayN` 目录各自拥有独立的 `csproj` 与空 `Program.cs`（统一加入根目录 `LearningDisruptor.sln`），无须在同一项目中覆盖往日实验；需要沿用或对照前一日实现时，可直接参考对应目录代码。
+25 个 `WeekM/DayN` 目录各有独立的 `csproj` 和 `Program.cs`，统一加入根目录 `LearningDisruptor.sln`。参考前一天时，在本日项目中重建需要的部分，不覆盖旧实验。跨项目对照按讲义分别运行或移入已验证的逻辑，不能假设一个项目会自动调用另一个项目。
 
 - **Week1（Day1～Day5）与 Week5/Day2（`ChannelPipeline`）**：仅依赖 .NET 10 自带库。
 - **Week2～Week4（Day1～Day5）与 Week5/Day1、Day3～Day5**：已声明 `Disruptor 6.0.1` 依赖。
@@ -35,7 +37,7 @@
 每天先打开对应 `WeekM/DayN/README.md`，核对项目位置与先修要求，再按6个时间段完成实验：
 
 - 数值是用于核对的理论预期，不是已执行的结果；实际输出由你手写代码、运行后填写。
-- 同一项目按日续写，为每天的方法或实验模式单独命名；已有练习、统计与记录不要相互覆盖。
+- 每轮重建计数、信号和取消状态。保存本轮配置，发生异常时保留失败样本与原因，再决定重跑哪一步。
 - 主控等待要有超时；故意暂停、故障或制造发布缺口时，`finally` 负责释放控制信号并回收工作流程。超时不自动取消仍在运行的操作。
 - 每日记录至少保留：实际命令、输入、配置、预期、结果、解释和未解决问题。只有阅读完成而实验未通过，保留“待验收”。
 - 核心任务完成再做选做。120分钟不够时拆成两次，按学习单元而非自然日推进。
@@ -47,10 +49,13 @@
 
 以下几个 6.0.1 关键行为务必在编码与源码阅读前牢记：
 
-1. **默认 `ProducerType` 为 `Multi`**：`Disruptor<T>` 的双参/三参构造默认使用 `SequencerFactory.DefaultProducerType`（`ProducerType.Multi`）和 `BlockingWaitStrategy`。第6～13天单生产者实验及第23～24天单写对比必须使用 5 参构造显式指定 `ProducerType.Single`。
+1. **默认 `ProducerType` 为 `Multi`**：`Disruptor<T>` 的双参和三参构造均采用默认生产者模式；未传入等待策略时才使用默认的 `BlockingWaitStrategy`。第 6～13 天的单生产者实验及第 23～24 天的单写对照用五参构造显式指定 `ProducerType.Single` 和等待策略。
 2. **发布 API 归属区分**：`PublishEvent()` / `PublishEvents(int)` 在 `Disruptor<T>` 和 `RingBuffer<T>` 上均有提供；而 `Next()` / `Next(int)` / `Publish(...)` / `TryNext(...)` / `TryPublishEvent()` / `TryPublishEvents(int)` **仅在 `RingBuffer<T>` 上提供**。此外 `RingBuffer.Next(n)` 返回该批的上界 `hi`（起始序号 `lo = hi - n + 1`）。
 3. **`Start()` 返回值区分**：`Disruptor<T>.Start()` 返回 `RingBuffer<T>`（不是 `Task`）；返回执行 `Task` 的是底层 `IEventProcessor.Start(TaskScheduler, TaskCreationOptions)`。
 4. **事件处理器源码类名区分**：主线 `IEventHandler<T>`（带 `endOfBatch`）在 6.0.1 中由 `EventProcessorFactory` 创建 **`EventProcessor<T, ...>`** 执行；源码中名为 **`BatchEventProcessor<T, ...>`** 的类服务于整批回调接口 `IBatchEventHandler<T>`（`OnBatch(EventBatch<T>)`）。
+
+5. **申请不是发布**：[多生产者协调器](Week4/Day3/README.md)的 `Next` 通过原子加法预留序号，`TryNext` 则检查容量后尝试 CAS。游标前移不代表较早的序号已经连续发布。
+6. **排空不是线程退出**：[关闭实验](Week3/Day5/README.md)先停产，再限时 `Shutdown`。`Halt` 通知处理器停止，不能替你解除回调内部的自定义等待。超时后仍需释放信号、回收任务并记录未完成数量。
 
 ---
 
@@ -110,8 +115,8 @@
 | --- | --- | --- | --- | --- |
 | 21 | [Week5/Day1](Week5/Day1/README.md) | 整理完整订单项目 | [FullOrderPipeline](Week5/Day1/FullOrderPipeline.csproj) | 可配置入口、四命名场景（正常/无效/慢/突发）与固定对照业务规格 |
 | 22 | [Week5/Day2](Week5/Day2/README.md) | Channel 对照实现 | [ChannelPipeline](Week5/Day2/ChannelPipeline.csproj) | 等价单写单读 Channel 实现、正确性对账；明确 Channel 载荷类型（推荐 `readonly record struct` 或与 `class` 分组） |
-| 23 | [Week5/Day3](Week5/Day3/README.md) | 吞吐量与分配测量 | [ThroughputBenchmark](Week5/Day3/ThroughputBenchmark.csproj) | 2实现×5轮原始数据（预热5秒+测量≥10秒含排空）；锁定 `ProducerType.Single`、具体 `IWaitStrategy` 与载荷类型 |
-| 24 | [Week5/Day4](Week5/Day4/README.md) | 延迟、容量与突发流量 | [LatencyBurstBenchmark](Week5/Day4/LatencyBurstBenchmark.csproj) | 最近秩百分位自检、三负载与容量（1024 vs 16384）对照；Windows 固定速率发压改用 `Stopwatch` 节拍而非 `Sleep`/`Delay` |
+| 23 | [Week5/Day3](Week5/Day3/README.md) | 吞吐量与分配测量 | [ThroughputBenchmark](Week5/Day3/ThroughputBenchmark.csproj) | 两种实现各 5 轮；预热 5 秒并排空，正式生产至少 10 秒，完成耗时另含尾部排空；固定单写、等待策略与载荷 |
+| 24 | [Week5/Day4](Week5/Day4/README.md) | 延迟、容量与突发流量 | [LatencyBurstBenchmark](Week5/Day4/LatencyBurstBenchmark.csproj) | 按实测处理速率设置三种负载，单独对照容量 1024 与 16384；核对最近秩、发送滞后、欠发和采样开销 |
 | 25 | [Week5/Day5](Week5/Day5/README.md) | 复盘与选型报告 | [SelectionReview](Week5/Day5/SelectionReview.csproj) | 五类关键场景回归、性能复现校验、一页选型结论与可独立复现文档 |
 
 ---
