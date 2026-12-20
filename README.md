@@ -1,69 +1,132 @@
-# LearningDisruptor
+# 从第一条线程到 Disruptor
 
-用 C# 和 .NET 10 做 25 天实验，从“为什么等完四个任务，计数仍然偏小”开始，最后用自己测到的吞吐量、延迟和 CPU 成本，解释何时选择 Disruptor，何时用 Channel 更合适。
+**[从第 1 天开始：只算 1 + 2 + 3 + 4](Week1/Day1/README.md)** · [学习方法与订单规则](Disrupt学习计划.md) · [按周查资料](阅读资料.md)
 
-**[开始第 1 天](Week1/Day1/README.md)** · [学习总纲与订单规则](Disrupt学习计划.md) · [阅读资料与复习笔记](阅读资料.md) · [结课报告要求](Week5/Day5/README.md)
+假设你会写简单的 C# 循环、方法和类，没学过线程、并发或 Disruptor。先把计算交给另一个人，接着让两个人共享一份账本，最后让一笔订单经过校验、计费和汇总。每次先用几笔能手算的数据检验自己的理解。
 
-## 五周分别解决什么问题
+Disruptor 是一个让同一进程里的生产者和处理器通过环形缓冲区交接事件的库。它适合解决某些高频、有序的交接问题。课程也会用 .NET 自带的 Channel 做同样的工作，看看什么时候没必要引入它。
 
-- [第 1 周](Week1/Day1/README.md)：工作何时结束，数据何时能读？从独立求和走到共享更新、发布通知、有界队列和单线程环形数组。
-- [第 2 周](Week2/Day1/README.md)：槽位何时能复用？跟踪一笔订单的申请、填充、发布、消费，以及满环或填充失败时的处理。
-- [第 3 周](Week3/Day1/README.md)：谁必须等谁？用同一批订单验证广播、串行和菱形依赖，再处理多生产者、异常与关闭。
-- [第 4 周](Week4/Day1/README.md)：这些现象由哪段源码保证？把前几周的实验记录对应到 Disruptor 6.0.1 的具体方法、字段和分支。
-- [第 5 周](Week5/Day1/README.md)：怎样做公平对照？让两个实现先算出相同结果，再测完成吞吐量、分配、发送滞后和尾延迟。
+## 怎么安排时间
 
-## 开始使用
+每周 5 个学习日，共 **10 周、50 天**。前几天约 45～60 分钟，后面的实现与测量约 75～90 分钟。按各日估算共 59 小时，含手写、运行和自测，不含额外查资料或排查环境。每周另留一个机动时段，不安排第六课。遇到卡点就把后面的课顺延。
 
-会写 C# 方法、类、循环、接口和泛型即可开始。准备 .NET 10 SDK 与 `net10.0` 运行时；首次还原需访问 NuGet 包源。可用 IDE 打开 [LearningDisruptor.sln](LearningDisruptor.sln)，也可以在仓库根目录运行：
+- 第 1～3 周从零学并发。第 4 周第 2 天有[首个完整的 Disruptor 程序](Week2/Day1/README.md#d17-第一次真正发布)。
+- 学完第 7 周，可以独立实现并验证一条小型内存流水线。第 8～10 周进一步读源码、做项目和验证选型。
+- **按 D01～D50 学习**。仓库有 25 个实验项目，`Week1/Day1` 等是项目路径，与解决方案和调试配置一致，不是新课表的日期。一个项目可以练几天，点下方链接会定位到当天。换项目时看页首的起步说明。
+
+## 第一次运行
+
+安装 [.NET 10 SDK](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 或能构建 `net10.0` 的更新 SDK，确认有 .NET 10 运行时。可以打开 [LearningDisruptor.sln](LearningDisruptor.sln)。下列命令和所有讲义里的项目命令都从仓库根目录执行。
+
+1. 打开 [Program.cs](Week1/Day1/Program.cs) 最下方的 `Exercise`。先把空的 `await AccumulateCompareV5();` 换成 `Console.WriteLine(AccumulateCore(1, 4));`，保存。
+2. 运行下面的命令，最后应看到 `10`。第一次只需要第一个项目，不必先配完全部依赖。
 
 ```powershell
 dotnet --list-sdks
-dotnet restore ./LearningDisruptor.sln
-dotnet build ./LearningDisruptor.sln -c Release
+dotnet --list-runtimes
 dotnet run -c Release --project ./Week1/Day1/ConcurrencyLab.csproj
 ```
 
-**运行没有输出？** 先看当天 `Program.cs` 调用了哪个练习。第 1 天已有多组示例，当前调用的 `AccumulateCompareV5()` 是空的复盘入口；要先看线程实验，可在 [Exercise 区域](Week1/Day1/Program.cs) 切换为 `AccumulateCompareV2()`。第 2 天默认运行 `WaitHandleSample()`，共享计数实验需要另写。后续项目从空入口开始，构建成功不代表实验通过。
+后面的空项目要按讲义自己写，构建通过并不表示练习已完成。第 4 周起使用 NuGet 的 `Disruptor 6.0.1`，首次还原需要可用包源。代码块标注为完整程序时，只替换对应的空入口；局部片段按位置加入，不要覆盖已有练习。
 
-每一天都有独立项目。第 1～24 天的命令从当天目录执行，第 25 天为方便复现，统一从仓库根目录执行。跨天引用的是已经学过的做法，项目之间不会自动共享你的实现。
+## 每日课表
 
-第 1 周和 `ChannelPipeline` 只用 .NET 自带库，其余项目引用 `Disruptor 6.0.1`。Wiki 讲解思路，接口与实现以[对应提交](https://github.com/disruptor-net/Disruptor-net/tree/912e2334d91e336209dfb34b26b7d0a24d30a6ae)为准。
+### 第 1 周：一段工作什么时候结束
 
-## 一份讲义怎么用
+从手算 1 到 4 的和开始。能用同步调用、线程和任务得到相同结果，解释异常从哪里传回来。本周约 5 小时。
 
-1. **先预测。** 看问题、入口和核心概念，记下两道导读题的初步判断，再按表花约 20 分钟定向阅读。无需先读完整本书。
-2. **手写并对照。** 按六个时段推进。每次只改一个条件，先跑最小样本，再造出边界情形。120 分钟是预算，可拆成两次；先跑通最小实验，记录下一步再休息。
-3. **留下证据。** 在当天“验证与记录”填自己的预测、实测或异常。验收标准不是实测数据。日志较长可另存，写明命令、入口、配置和结果位置。超时或未做就如实标记。
-4. **合上资料自测。** 独立答完三题再展开参考答案。答错时回到对应实验，改变一个条件复测。先通过核心验收，再做选做或进入下一天。
+- [D01 同步调用](Week1/Day1/README.md#d01-同步调用) · 45 分钟
+- [D02 启动与汇合](Week1/Day1/README.md#d02-启动与汇合) · 60 分钟
+- [D03 用任务取回结果](Week1/Day1/README.md#d03-用任务取回结果) · 60 分钟
+- [D04 异步等待](Week1/Day1/README.md#d04-异步等待) · 60 分钟
+- [D05 等齐与观察异常](Week1/Day1/README.md#d05-等齐与观察异常) · 75 分钟
 
-## 每日导航
+### 第 2 周：两个人同时改一份数据
 
-`WeekM/DayN` 中的 `DayN` 每周从 1 重新计数。“全程日”在五周内连续编号，点击每日目录打开对应讲义。
+亲手制造一次丢更新，再决定何时需要锁、原子操作或通知。本周约 5 小时 30 分钟。
 
-| 全程日 | 每日目录 | 主题 | 项目 |
-| --- | --- | --- | --- |
-| 1 | [Week1/Day1](Week1/Day1/README.md) | 线程、Task 与异步 | [ConcurrencyLab](Week1/Day1/ConcurrencyLab.csproj) |
-| 2 | [Week1/Day2](Week1/Day2/README.md) | 共享状态与原子操作 | [SharedStateLab](Week1/Day2/SharedStateLab.csproj) |
-| 3 | [Week1/Day3](Week1/Day3/README.md) | 内存可见性与线程协作 | [VisibilityLab](Week1/Day3/VisibilityLab.csproj) |
-| 4 | [Week1/Day4](Week1/Day4/README.md) | 有界队列、背压与取消 | [ChannelLab](Week1/Day4/ChannelLab.csproj) |
-| 5 | [Week1/Day5](Week1/Day5/README.md) | 环形缓冲区与基础测量 | [RingBufferLab](Week1/Day5/RingBufferLab.csproj); [ChannelLab](Week1/Day4/ChannelLab.csproj) |
-| 6 | [Week2/Day1](Week2/Day1/README.md) | Disruptor 最小示例 | [OrderPipeline](Week2/Day1/OrderPipeline.csproj) |
-| 7 | [Week2/Day2](Week2/Day2/README.md) | 申请、填写、发布 | [PublishProtocolLab](Week2/Day2/PublishProtocolLab.csproj) |
-| 8 | [Week2/Day3](Week2/Day3/README.md) | 序号、回绕与对象复用 | [SequenceWrapLab](Week2/Day3/SequenceWrapLab.csproj) |
-| 9 | [Week2/Day4](Week2/Day4/README.md) | 批量发布与消费批次 | [BatchingLab](Week2/Day4/BatchingLab.csproj) |
-| 10 | [Week2/Day5](Week2/Day5/README.md) | 缓冲区满与背压 | [BackpressureLab](Week2/Day5/BackpressureLab.csproj) |
-| 11 | [Week3/Day1](Week3/Day1/README.md) | 广播消费 | [MulticastLab](Week3/Day1/MulticastLab.csproj) |
-| 12 | [Week3/Day2](Week3/Day2/README.md) | 串行处理流水线 | [SerialPipelineLab](Week3/Day2/SerialPipelineLab.csproj) |
-| 13 | [Week3/Day3](Week3/Day3/README.md) | 菱形依赖 | [DiamondPipelineLab](Week3/Day3/DiamondPipelineLab.csproj) |
-| 14 | [Week3/Day4](Week3/Day4/README.md) | 多生产者 | [MultiProducerLab](Week3/Day4/MultiProducerLab.csproj) |
-| 15 | [Week3/Day5](Week3/Day5/README.md) | 异常策略与正常关闭 | [ExceptionShutdownLab](Week3/Day5/ExceptionShutdownLab.csproj) |
-| 16 | [Week4/Day1](Week4/Day1/README.md) | RingBuffer 与 Sequence 源码 | [RingBufferInternalsLab](Week4/Day1/RingBufferInternalsLab.csproj) |
-| 17 | [Week4/Day2](Week4/Day2/README.md) | 单生产者序号协调 | [SingleSequencerLab](Week4/Day2/SingleSequencerLab.csproj) |
-| 18 | [Week4/Day3](Week4/Day3/README.md) | 多生产者序号协调 | [MultiSequencerLab](Week4/Day3/MultiSequencerLab.csproj) |
-| 19 | [Week4/Day4](Week4/Day4/README.md) | 消费者处理循环 | [EventProcessorLab](Week4/Day4/EventProcessorLab.csproj) |
-| 20 | [Week4/Day5](Week4/Day5/README.md) | 等待策略 | [WaitStrategyLab](Week4/Day5/WaitStrategyLab.csproj) |
-| 21 | [Week5/Day1](Week5/Day1/README.md) | 整理完整订单项目 | [FullOrderPipeline](Week5/Day1/FullOrderPipeline.csproj) |
-| 22 | [Week5/Day2](Week5/Day2/README.md) | Channel 对照实现 | [ChannelPipeline](Week5/Day2/ChannelPipeline.csproj) |
-| 23 | [Week5/Day3](Week5/Day3/README.md) | 吞吐量与分配测量 | [ThroughputBenchmark](Week5/Day3/ThroughputBenchmark.csproj) |
-| 24 | [Week5/Day4](Week5/Day4/README.md) | 延迟、容量与突发流量 | [LatencyBurstBenchmark](Week5/Day4/LatencyBurstBenchmark.csproj) |
-| 25 | [Week5/Day5](Week5/Day5/README.md) | 复盘与选型报告 | [SelectionReview](Week5/Day5/SelectionReview.csproj) |
+- [D06 丢掉的一次加法](Week1/Day2/README.md#d06-丢掉的一次加法) · 60 分钟
+- [D07 锁住完整的一步](Week1/Day2/README.md#d07-锁住完整的一步) · 75 分钟
+- [D08 原子操作](Week1/Day2/README.md#d08-原子操作) · 60 分钟
+- [D09 收到通知再读](Week1/Day3/README.md#d09-收到通知再读) · 60 分钟
+- [D10 先写内容再发布](Week1/Day3/README.md#d10-先写内容再发布) · 75 分钟
+
+### 第 3 周：用有限的空间接力
+
+用 Channel 体验满、空、结束和取消，再用四格数组解释安全复用。本周约 5 小时 15 分钟。
+
+- [D11 第一条队列](Week1/Day4/README.md#d11-第一条队列) · 60 分钟
+- [D12 满了就等](Week1/Day4/README.md#d12-满了就等) · 75 分钟
+- [D13 取消与正常完成](Week1/Day4/README.md#d13-取消与正常完成) · 60 分钟
+- [D14 序号与下标](Week1/Day5/README.md#d14-序号与下标) · 45 分钟
+- [D15 空满与安全复用](Week1/Day5/README.md#d15-空满与安全复用) · 75 分钟
+
+### 第 4 周：第一条 Disruptor 流水线
+
+先亲自调用处理器，再让框架接手。能发一笔、收一笔、正常停止，并处置写到一半的订单。本周约 5 小时 30 分钟。
+
+- [D16 先手动处理一笔](Week2/Day1/README.md#d16-先手动处理一笔) · 45 分钟
+- [D17 第一次真正发布](Week2/Day1/README.md#d17-第一次真正发布) · 75 分钟
+- [D18 怎样知道全部处理完](Week2/Day1/README.md#d18-怎样知道全部处理完) · 75 分钟
+- [D19 申请不等于发布](Week2/Day2/README.md#d19-申请不等于发布) · 60 分钟
+- [D20 填到一半出错](Week2/Day2/README.md#d20-填到一半出错) · 75 分钟
+
+### 第 5 周：复用、批量与背压
+
+观察同一对象怎样换成下一笔订单。让环真正填满，为下一笔选择拒绝或等待。本周约 5 小时 45 分钟。
+
+- [D21 找到回绕的那一格](Week2/Day3/README.md#d21-找到回绕的那一格) · 60 分钟
+- [D22 保留值还是保留引用](Week2/Day3/README.md#d22-保留值还是保留引用) · 60 分钟
+- [D23 两种批次](Week2/Day4/README.md#d23-两种批次) · 75 分钟
+- [D24 让环确定地变满](Week2/Day5/README.md#d24-让环确定地变满) · 75 分钟
+- [D25 给等待设预算](Week2/Day5/README.md#d25-给等待设预算) · 75 分钟
+
+### 第 6 周：谁要等谁
+
+让审计和计费读同一笔，再试串行和分支汇合。用实际结果验证依赖。本周约 6 小时 15 分钟。
+
+- [D26 广播和分工](Week3/Day1/README.md#d26-广播和分工) · 60 分钟
+- [D27 最慢的人决定复用](Week3/Day1/README.md#d27-最慢的人决定复用) · 75 分钟
+- [D28 用依赖保证先后](Week3/Day2/README.md#d28-用依赖保证先后) · 75 分钟
+- [D29 找到真正的完成点](Week3/Day2/README.md#d29-找到真正的完成点) · 75 分钟
+- [D30 哪些事可以并行](Week3/Day3/README.md#d30-哪些事可以并行) · 90 分钟
+
+### 第 7 周：多个入口与异常收尾
+
+用业务编号发现重复和漏单。分别演练正常结束、失败后继续、关机超时后恢复。本周约 6 小时 15 分钟。
+
+- [D31 两个生产者](Week3/Day4/README.md#d31-两个生产者) · 75 分钟
+- [D32 如何发现重复与丢失](Week3/Day4/README.md#d32-如何发现重复与丢失) · 75 分钟
+- [D33 正常收工](Week3/Day5/README.md#d33-正常收工) · 60 分钟
+- [D34 记录失败后继续](Week3/Day5/README.md#d34-记录失败后继续) · 90 分钟
+- [D35 关闭超时与恢复](Week3/Day5/README.md#d35-关闭超时与恢复) · 75 分钟
+
+### 第 8 周：读懂五处关键源码
+
+从已经见过的现象反查 6.0.1 的具体方法。每次只追一条路径，不要求通读框架。本周约 6 小时。
+
+- [D36 从工厂追到格子](Week4/Day1/README.md#d36-从工厂追到格子) · 60 分钟
+- [D37 复用前的检查](Week4/Day2/README.md#d37-复用前的检查) · 75 分钟
+- [D38 发布缺口](Week4/Day3/README.md#d38-发布缺口) · 75 分钟
+- [D39 消费循环的进度](Week4/Day4/README.md#d39-消费循环的进度) · 75 分钟
+- [D40 等待策略和处理器时间](Week4/Day5/README.md#d40-等待策略和处理器时间) · 75 分钟
+
+### 第 9 周：让两种实现算出同一本账
+
+先写单线程参考版，再做单处理器 Disruptor 和单读者 Channel，用同一组正常与失败输入验收。本周约 6 小时 30 分钟。
+
+- [D41 先有标准答案](Week5/Day1/README.md#d41-先有标准答案) · 60 分钟
+- [D42 合成单处理器版本](Week5/Day1/README.md#d42-合成单处理器版本) · 90 分钟
+- [D43 把失败也算进结果](Week5/Day1/README.md#d43-把失败也算进结果) · 75 分钟
+- [D44 一写一读的对照组](Week5/Day2/README.md#d44-一写一读的对照组) · 90 分钟
+- [D45 先验收再计时](Week5/Day2/README.md#d45-先验收再计时) · 75 分钟
+
+### 第 10 周：用数据做选择
+
+比较完成速度、资源和尾延迟。交一份能复现的选择理由，允许结论是证据不足。本周约 7 小时。
+
+- [D46 完成吞吐量](Week5/Day3/README.md#d46-完成吞吐量) · 90 分钟
+- [D47 速度的资源成本](Week5/Day3/README.md#d47-速度的资源成本) · 75 分钟
+- [D48 从单笔到尾延迟](Week5/Day4/README.md#d48-从单笔到尾延迟) · 90 分钟
+- [D49 匀速和突发](Week5/Day4/README.md#d49-匀速和突发) · 90 分钟
+- [D50 能解释自己的选择](Week5/Day5/README.md#d50-能解释自己的选择) · 75 分钟

@@ -11,11 +11,11 @@ internal static partial class Program
     // 如果使用不同的同步基元实例来保护同一资源，则会绕过同步基元提供的保护。
 
     // Define an array with two AutoResetEvent WaitHandles.
-    static WaitHandle[] waitHandles = new WaitHandle[]
-    {
+    static WaitHandle[] waitHandles =
+    [
         new AutoResetEvent(false),
         new AutoResetEvent(false)
-    };
+    ];
 
     // Define a random number generator for testing.
     static Random r = new Random();

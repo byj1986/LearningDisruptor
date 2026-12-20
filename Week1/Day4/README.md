@@ -1,119 +1,136 @@
-# Week1/Day4（全程第4天）：有界队列、背压与取消
+# 第 3 周｜用有界队列交接订单
 
-[上一天](../Day3/README.md) · [课程目录](../../README.md) · [下一天](../Day5/README.md)
+[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 3 周阅读](../../阅读资料.md#第-3-周)
 
-## 今天要解决的问题
+[D11 第一条队列](#d11-第一条队列) · [D12 满了就等](#d12-满了就等) · [D13 取消与正常完成](#d13-取消与正常完成)
 
-昨天一轮只发布一份数据。现在生产者要连续发 10000 条，消费者却时快时慢。要是不允许覆盖或丢弃旧消息，空间用完时该让谁等？今天用有界 Channel 做三次独立实验：正常排空、写入等待、取消处理。每轮结束都要能说明消息去了哪里。
+## 开始前
 
-## 项目与运行
+把 [Program.cs](Program.cs) 的入口改为 `private static async Task Main()`，文件最前面加 `using System.Threading.Channels;`。三天都用这个项目。编号就是订单的简化版，先不引入订单类。
 
-独立项目 [ChannelLab](ChannelLab.csproj) 使用 .NET 内置的 `System.Threading.Channels`。[Program.cs](Program.cs) 初始只有空 `Main`。改用 `async Task Main` 调用自己写的生产、消费和协调方法。在本日目录运行：
+从仓库根目录运行 [ChannelLab](ChannelLab.csproj)：
 
 ```powershell
-dotnet run --project ./ChannelLab.csproj
+dotnet run -c Release --project ./Week1/Day4/ChannelLab.csproj
 ```
 
-## 核心概念
+## D11 第一条队列
 
-- 把队列看成两个待取件的位置。消费者取走一件就腾出一个位置，即使它还没处理完。**容量只限制缓冲中的数量**，不包含已取出正在处理的消息。
-- 满时策略 `BoundedChannelFullMode.Wait` 让写者通过等待感受到下游的速度限制，这叫背压。要让它生效，生产者也得等待上一次写入完成，不能无限创建待写任务。
-- `已接受` 在写成功后加一，`已读出` 在取到消息时加一，`已完成` 在业务处理结束后加一。今天单写、单读、逐条处理、无重试，等双方退出后再核对三个数。
+第 3 周 · 第 1 天 · 约 60 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-3-周)
 
-## 定向阅读
+想象收银台和厨房之间有一个取单盒。放单的人叫**生产者**，取单的人叫**消费者**。队列先放先取（FIFO）。`Channel<int>` 提供写端和读端。先在一条执行路线上轮流扮演两个人。
 
-1. 容量为 2、满时模式为 `Wait` 的 Channel 已装满，只有一个生产者。它再次调用 `WriteAsync` 后，消费者做什么才能让这次写入成功？
-2. 队列里还剩两条消息时，写端调用 `TryComplete()` 与读端收到取消请求分别会影响谁？哪条路径要求消费者读完这两条消息再退出？
+```csharp
+var box = Channel.CreateBounded<int>(2);
+Console.WriteLine(box.Writer.TryWrite(10));
+Console.WriteLine(box.Writer.TryWrite(11));
+Console.WriteLine(box.Writer.TryWrite(12));
+box.Writer.Complete();
+await foreach (int id in box.Reader.ReadAllAsync())
+    Console.WriteLine($"取出 {id}");
+Console.WriteLine("读完");
+```
 
-| 顺序 | 文章链接 | 只读这些内容 | 时间预算 |
-| --- | --- | --- | --- |
-| 必读 | [System.Threading.Channels库](https://learn.microsoft.com/zh-cn/dotnet/core/extensions/channels) | 基本用法、边界限制策略；查找BoundedChannelFullMode.Wait、WriteAsync、ReadAllAsync、Complete/TryComplete。 | 12分钟 |
-| 必读 | [托管线程中的取消](https://learn.microsoft.com/zh-cn/dotnet/standard/threading/cancellation-in-managed-threads) | 开头协作取消模型、CancellationTokenSource与侦听取消；暂不读所有组合场景。 | 8分钟 |
+1. 用两个空格子手推每次 `TryWrite` 后的内容。它只尝试一次。默认满时模式下，没位置就返回 `false`。
+2. 运行，核对第三笔是否出现在读端。容量改为 3，再运行。把 12 改为 1，观察是不是按数字排序。
+3. `Complete()` 表示以后不再写。`await foreach` 会等后续数据，在写端结束且存量读完后退出。把它和“暂时空了”区分开来。
 
-共 20 分钟；章节对照见[阅读资料](../../阅读资料.md)。
+**过关**：容量 2 时 `True、True、False`，接着取出 10、11，最后读完。容量 3 能读到第 3 笔。若没有“读完”，先检查写端有没有宣布结束。
 
-## 常见误区
-
-- 写成功只代表 Channel 接受了消息。队列为空也不能证明消费者已经处理完手上那条。
-- 完成写端后，消费者仍能读出剩余消息。请求取消则需要代码主动响应，不能假定请求发出时所有循环立即退出。
-- 主控若先等待满队列上的写操作、再恢复消费者，两者会互相等待。`await` 释放线程也解决不了这种逻辑依赖。
-
-## 120 分钟实验
-
-### 00～10 分钟：画清计数边界
-
-- [ ] 用连续整数当消息，先设容量 64，`SingleWriter` 和 `SingleReader` 均为 `true`，满时等待。画出“成功写入、读出、处理完”三处计数点。每轮都新建 Channel、计数和取消源。
-
-### 10～30 分钟：读两条结束路径
-
-- [ ] 按表找出 `WriteAsync`、`ReadAllAsync` 和 `TryComplete`。写下正常路径谁完成写端、谁负责排空，以及取消时哪些等待必须能收到令牌。
-
-### 30～50 分钟：正常排空
-
-- [ ] 先启动消费循环，逐条与下一期望编号比较，再累加编号。生产者顺序写入 0～9999，逐条等待，最后完成写端。主控等两方结束，核对数量、顺序和编号和。正常结束不依赖取消。
-
-### 50～75 分钟：让第 4 次写入等到空位
-
-- [ ] 新建容量 2 的队列。写入 0，消费者取出 0 后发出“已取出”信号，停在可取消的放行信号上。主控收到确认后再写入 1、2，此时队列才确实已满。
-- [ ] 两个一次性信号可分别用 `TaskCompletionSource` 表示，创建时指定 `TaskCreationOptions.RunContinuationsAsynchronously`。发信号用 `TrySetResult()`，等待方对它的 `Task` 使用带超时与取消令牌的 `WaitAsync`。这样暂停消费不会同步堵住发信号的一方。
-- [ ] 发起编号 3 的写入，把返回的 `ValueTask` 转成 `Task` 一次并保存。观察它的 `IsCompleted`，先放行消费者，再等待该任务成功。完成写端并等消费者退出。所有信号要有限时，`finally` 中也要能放行。
-
-### 75～105 分钟：取消时留下可核对的现场
-
-- [ ] 重建上一轮的暂停状态：0 已取出但未处理，1、2 已成功写入，不发 3。结束写端，取消消费者的等待；在增加完成数之前检查取消。确认本轮是响应取消退出，而不是正常排空。
-- [ ] 主控只把对应令牌的预期取消归到取消路径。若任一方意外失败，通知另一方取消，写者在退出时尝试完成写端并传递故障，释放暂停信号，再限时等待双方退出。
-
-### 105～120 分钟：核对消息去向
-
-- [ ] 用 `已接受 - 已读出` 算队列剩余，用 `已读出 - 已完成` 算取出但未完成。核对三轮的退出原因和未完成数；不要把取消前的一次写入尝试直接算成已接受。
-
-## 验证与记录
-
-| 场景 | 自己预测 | 实测：接受 / 读出 / 完成 | 观察与验收依据 |
-| --- | --- | --- | --- |
-| 容量 64，正常排空 | 待填 | 待运行 | 三项均 10000，编号连续，和为 49995000 |
-| 容量 2，放行前后 | 待填 | 待运行 | 写 3 先未完成，后成功；最终三项均 4 |
-| 容量 2，取消暂停中的读者 | 待填 | 待运行 | 3 / 1 / 0；队列剩 2，取出未完成 1 |
-
-另记编号 3 写入任务的前后状态、两方退出原因及异常：待填。
-
-## 排错
-
-- 写 3 立即完成：核对满时策略、容量和暂停位置，特别是消费者是否已经取走 1。
-- 取消后仍卡住：检查有没有把令牌传给自定义等待和挂起的写入。队列中还有数据且已无读者时，不要再无限等待 `Reader.Completion`。
-
-## 验收清单
-
-- [ ] 正常路径顺序、总数与编号和均正确，不靠取消结束。
-- [ ] 有确实写满和恢复写入的记录，没有靠固定睡眠猜测时序。
-- [ ] 三轮任务都已退出，能核对 `已接受 = 已完成 + 取出未完成 + 队列剩余`。
-
-## 不看资料回答
-
-1. 消费者暂停时，主控发现队列已满且 `WriteAsync` 尚未完成。能否据此断定执行 `await` 的线程一直被阻塞？这与调用 `Thread.Sleep` 有什么区别？
-2. 生产者写完编号 9999 就返回，既没有完成写端，也没有请求取消。消费者读完最后一条后，`ReadAllAsync` 还在等什么？谁应负责让它正常结束？
-3. 单消费者逐条处理，取消退出后成功写入 100 条，读出 98 条，处理完成 97 条。还有多少条在队列中、多少条已读出但未完成？若完成数只有 95，哪条假设需要复查？
+**想一想：已经 Complete，为什么还能读出 10？**
 
 <details>
-<summary>答完再展开：参考答案</summary>
+<summary>先自己回答，再展开</summary>
 
-1. 不能。写入在等待空间，不表示线程也在等。对未完成的写入使用 `await` 会挂起当前方法，线程可以执行别的工作；`Thread.Sleep` 让当前线程暂停执行。
-2. 暂时没有数据与以后不会再有数据是两件事。读者仍在等新消息或写端结束。唯一生产者应在不再写入时完成写端，消费者才能在排空后自然退出。
-3. 队列中 `100 - 98 = 2`，取出未完成 `98 - 97 = 1`，所以 `100 = 97 + 1 + 2`。若差了 3 条，检查是否预取、并发处理、跳过了失败消息或漏记完成数；严格逐条、无失败跳过时至多有一条在处理。
+关闭的是新增入口，已被接受的项仍在。取出也不等于做完业务，厨房拿到单之后还要做菜。
 
 </details>
 
-## 选做拓展
+[上一天](../../Week1/Day3/README.md#d10-先写内容再发布) · [目录](../../README.md) · [下一天：满了就等](#d12-满了就等)
 
-保留 `Wait` 模式，在确认写端仍开放且已满时改用 `TryWrite`。若失败就最终拒绝这条消息，不重试。另记拒绝数并核对 `输入 = 已接受 + 最终拒绝`。
+## D12 满了就等
 
-## 下一步
+第 3 周 · 第 2 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-3-周)
 
-今天容量是库的一个参数。明天用长度为 8 的数组亲手实现空、满和回绕，再用今天的流程区分写入结束与处理结束。
+把盒子缩成一格。写端比读端快时，下一个写入必须等出空位；下游速度限制上游，这叫**背压**。先不用随机延时，手动决定何时取走第一笔。
 
-## 学习记录
+```csharp
+var box = Channel.CreateBounded<int>(1);
+await box.Writer.WriteAsync(10);
+var pending = box.Writer.WriteAsync(11);
+Console.WriteLine($"第二笔写完了吗？{pending.IsCompleted}");
+Console.WriteLine(await box.Reader.ReadAsync());
+await pending;
+box.Writer.Complete();
+Console.WriteLine(await box.Reader.ReadAsync());
+```
 
-- 方法与实际命令：待填
-- 计数、信号记录位置与验收状态：待填
-- 为什么完成写端不等于处理完成：待填
-- 尚未解决的问题：待填
+1. 第二次 `WriteAsync` 先拿到一个可以等待的结果（`ValueTask`，这里仅等待它一次）。读第一笔之前没有人能腾位。若立刻 `await pending`，程序会等谁？
+2. 另起一轮，让读者成为一个独立的异步方法。先调用它，再开始写。它遇到空盒时会把控制权交还调用方，无须额外 `Task.Run`。
+
+```csharp
+var box = Channel.CreateBounded<int>(1);
+async Task<int> ReadSum()
+{
+    int sum = 0;
+    await foreach (int id in box.Reader.ReadAllAsync()) sum += id;
+    return sum;
+}
+Task<int> reader = ReadSum();
+try { for (int i = 0; i < 10; i++) await box.Writer.WriteAsync(i); }
+finally { box.Writer.TryComplete(); }
+Console.WriteLine(await reader);
+```
+
+3. 改容量为 4，保持输入不变。把消费者改成返回笔数与总和。先写下预期，再运行。
+
+**过关**：第一轮看到 `False`、10、11；完整轮两种容量都是 10 笔、和 45。循环能退出是因为写者宣布结束，结果可靠是因为最后等了读者。
+
+**想一想：容量从 1 改成 4 是不是让厨房每秒多做三单？**
+
+<details>
+<summary>先自己回答，再展开</summary>
+
+只多了三个等待位置，处理每单的时间没变。它可以缓冲短暂高峰，不能一直吸收持续超出的流量。
+
+</details>
+
+[上一天](#d11-第一条队列) · [目录](../../README.md) · [下一天：取消与正常完成](#d13-取消与正常完成)
+
+## D13 取消与正常完成
+
+第 3 周 · 第 3 天 · 约 60 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-3-周)
+
+昨天是“今天收工，剩下的做完”。取消则是“请停止目前的操作”。`CancellationTokenSource` 发出请求，`Token` 交给愿意响应的操作。取消不会撤回已经成功写入的订单。
+
+```csharp
+using var stop = new CancellationTokenSource();
+var box = Channel.CreateBounded<int>(1);
+await box.Writer.WriteAsync(10);
+var pending = box.Writer.WriteAsync(11, stop.Token);
+stop.Cancel();
+try { await pending; }
+catch (OperationCanceledException) when (stop.IsCancellationRequested)
+{
+    Console.WriteLine("取消第二笔");
+}
+finally { box.Writer.TryComplete(); }
+await foreach (var id in box.Reader.ReadAllAsync()) Console.WriteLine(id);
+```
+
+1. 这次读者在取消后才来，为什么第二笔一定要等？看看读端最后收到了谁。不要把已取消的令牌交给负责清空存量的读者。
+2. 做正常对照：把 `stop.Cancel();` 换成 `Console.WriteLine(await box.Reader.ReadAsync());`，其余不动。把提前取出的那一笔也算上。
+3. 给昨天的双角色版本加一个共同的停止令牌。用 `CancelAfter` 作实验期限，传给写操作和 `ReadAllAsync`；捕获预期取消，写端仍在 `finally` 结束，观察读任务结局。若两端都取消，单独记录未处理数。
+
+**过关**：受控取消轮输入 2、写成 1、取消 1、读出 1；正常轮写成 2、读出 2。双角色轮的实际笔数可以变，不能把取消当成功。
+
+**想一想：`await reader.WaitAsync(超时时间)` 超时与取消 reader 是一回事吗？**
+
+<details>
+<summary>先自己回答，再展开</summary>
+
+前者只结束这次等待。要停下读者，得向读者使用的令牌发请求，再观察它是否真的结束。若它从未检查令牌，可能还在运行。
+
+</details>
+
+[上一天](#d12-满了就等) · [目录](../../README.md) · [下一天：序号与下标](../../Week1/Day5/README.md#d14-序号与下标)
