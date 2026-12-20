@@ -1,90 +1,52 @@
-# 第 3 周｜用四个格子接力
+# D05 等齐与观察异常
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 3 周阅读](../../阅读资料.md#第-3-周)
+第 1 周 · 第 5 天 · 约 75 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-1-周)
 
-[D14 序号与下标](#d14-序号与下标) · [D15 空满与安全复用](#d15-空满与安全复用)
+[上一天：异步等待](../Day4/README.md) · [课程目录](../../README.md) · [下一天：丢掉的一次加法](../../Week2/Day1/README.md)
 
 ## 开始前
 
-打开 [Program.cs](Program.cs)，保留同步 `Main`。这两天不用多线程，先弄清有限的空间怎样反复使用。这里手写的是单线程模型，不能给两个线程直接共用。
+在 [Program.cs](Program.cs) 中用下面的代码替换 `await AccumulateCompareV5();`，也可以在 [V5 空方法](Exercise.Part1.cs) 内练习。V3 与 V4 分别在 [D03](../Day3/README.md) 和 [D04](../Day4/README.md)，本项目自带求和方法。
 
-从仓库根目录运行 [RingBufferLab](RingBufferLab.csproj)：
+从仓库根目录运行 [WhenAllLab](WhenAllLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week1/Day5/RingBufferLab.csproj
+dotnet run -c Release --project ./Week1/Day5/WhenAllLab.csproj
 ```
 
-## D14 序号与下标
+## 今日实验
 
-第 3 周 · 第 4 天 · 约 45 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-3-周)
+把 1～10 拆成 1～5 和 6～10。两边各算各的，最后汇总。`Task.WhenAll` 给你一个代表“全部结束”的任务。等齐这件事和每项都成功是两个问题。
 
-给每份订单发一张一直增加的号码，柜子却只有四格。第 0 笔放第 0 格，第 4 笔回来又用第 0 格。这叫**回绕**。序号说明是第几次，下标说明放哪里。
+1. 在 `Main` 的练习区写下面的代码，对照 V3。把 `left`、`right` 的传参顺序对调，观察数组。
 
 ```csharp
-var slots = new int[4];
-for (int seq = 0; seq < 10; seq++)
-{
-    int index = seq % slots.Length;
-    slots[index] = 100 + seq;
-    Console.WriteLine($"序号 {seq}，格子 {index}，订单 {slots[index]}");
-}
+Task<long> left = Task.Run(() => AccumulateCore(1, 5));
+Task<long> right = Task.Run(() => AccumulateCore(6, 10));
+long[] parts = await Task.WhenAll(left, right);
+Console.WriteLine($"{parts[0]} + {parts[1]} = {parts.Sum()}");
 ```
 
-1. 先写出前十个下标，再运行。这里 `100 + seq` 是业务订单号，故意和序号不同。`%` 是取余数。
-2. 循环后打印 `string.Join(",", slots)`。追踪第 0 格被写了几次，原订单 100 还在不在？
-3. 改用长度 3 再算。取余仍然有效。下周用到的库限制容量是 2 的幂，这属于实现的选择，不是圆形排列的数学要求。
+2. 另运行一次 D04 项目里的 V4，找到 `ThrowException` 和对应的 `catch`。然后单独做下面这轮，先猜哪条日志一定在后面。
 
-**过关**：长度 4 的最后内容为 `108,109,106,107`。格子顺序不是时间顺序。今天故意无条件覆盖，明天再加保护。
+```csharp
+Task bad = Task.FromException(new InvalidOperationException("订单格式错误"));
+Task good = Task.Run(async () => { await Task.Delay(50); Console.WriteLine("另一项结束"); });
+try { await Task.WhenAll(bad, good); }
+catch (InvalidOperationException ex) { Console.WriteLine(ex.Message); }
+```
 
-**想一想：只有下标 1，能知道它是序号 1、5 还是 9 吗？**
+3. 合上示例，用自己的话说明同步方法、线程和任务各在哪里取结果。重写一次拆分求和，故意把右半段从 5 开始，看看怎么发现重复。
+
+**本周过关**：得到 15 和 40，合计 55；重复 5 会得到 60。结果数组按传参顺序排列。错误轮先看到“另一项结束”，后看到异常。若解释不清哪一行等谁，回到昨天的 A、B、C。
+
+**想一想：等全部任务成功结束，能保证共同修改的计数正确吗？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-不能。它们都落在同一格。必须另外记录进度，才能知道是哪一圈以及旧内容可否覆盖。
+不能。这里正确的关键是各算各的、等齐后才相加。要是两个任务都先读到同一个旧值，再各自写回旧值加一，最后可能只多了 1。下周亲手拆开这三步。
 
 </details>
 
-[上一天](../../Week1/Day4/README.md#d13-取消与正常完成) · [目录](../../README.md) · [下一天：空满与安全复用](#d15-空满与安全复用)
-
-## D15 空满与安全复用
-
-第 3 周 · 第 5 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-3-周)
-
-用 `write` 表示下一次要写的序号，`read` 表示下一次要读的序号，都从 0 开始。两者相差的就是积压数。下标相等既可能空也可能满，所以判断时保留完整序号。
-
-```csharp
-var slots = new int[4];
-int write = 0, read = 0;
-bool Put(int id)
-{
-    if (write - read == slots.Length) return false;
-    slots[write % slots.Length] = id;
-    write++;
-    return true;
-}
-bool Take(out int id)
-{
-    if (write == read) { id = default; return false; }
-    id = slots[read % slots.Length];
-    read++;
-    return true;
-}
-```
-
-1. 在片段下面先试 `Take(out _)`，再依次放 100～103，尝试放 104。打印每次的布尔值和两个进度。失败不能改变进度。
-2. 取走一笔，重试 104，再用 `while (Take(out int id)) Console.WriteLine(id);` 清空。把最后的进度与空判断对照。
-3. 合上例子复写 `Put`。口述如果写者先把 `write` 加一再填内容，另一个线程可能读到什么。这里只在纸上推演，不把这个模型当成线程安全的队列。
-
-**本周过关**：空取和满写都失败。取到 100 后才可重用第 0 格，随后按 101～104 取出，最终两个进度都是 5。能说出 Channel 替你做了哪些事。
-
-**想一想：为什么还要学习 Disruptor，给这个数组套一个锁不行吗？**
-
-<details>
-<summary>先自己回答，再展开</summary>
-
-锁可以成为并发队列设计的一部分，但还要处理等待、通知和停止。更重要的是，若审计和计费都要看同一笔，取走一次就删除的模型不够。Disruptor 让不同处理器分别记录读到哪里，共用一圈存储。
-
-</details>
-
-[上一天](#d14-序号与下标) · [目录](../../README.md) · [下一天：先手动处理一笔](../../Week2/Day1/README.md#d16-先手动处理一笔)
+[上一天：异步等待](../Day4/README.md) · [课程目录](../../README.md) · [下一天：丢掉的一次加法](../../Week2/Day1/README.md)

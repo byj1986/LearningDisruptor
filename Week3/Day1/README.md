@@ -1,75 +1,47 @@
-# 第 6 周｜两个处理器看同一笔
+# D11 第一条队列
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 6 周阅读](../../阅读资料.md#第-6-周)
+第 3 周 · 第 1 天 · 约 60 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-3-周)
 
-[D26 广播和分工](#d26-广播和分工) · [D27 最慢的人决定复用](#d27-最慢的人决定复用)
+[上一天：先写内容再发布](../../Week2/Day5/README.md) · [课程目录](../../README.md) · [下一天：满了就等](../Day2/README.md)
 
 ## 开始前
 
-在 [Program.cs](Program.cs) 中复用[第 17 天](../../Week2/Day1/README.md#d17-第一次真正发布)的启动与关闭、[第 18 天](../../Week2/Day1/README.md#d18-怎样知道全部处理完)的记录列表。继续 `Single`，每次只变更处理器的注册或速度。这里的“单”指生产者数量。
+把 [Program.cs](Program.cs) 的入口改为 `private static async Task Main()`，文件最前面加 `using System.Threading.Channels;`。编号就是订单的简化版，先不引入订单类。
 
-从仓库根目录运行 [MulticastLab](MulticastLab.csproj)：
+从仓库根目录运行 [ChannelLab](ChannelLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week3/Day1/MulticastLab.csproj
+dotnet run -c Release --project ./Week3/Day1/ChannelLab.csproj
 ```
 
-## D26 广播和分工
+## 今日实验
 
-第 6 周 · 第 1 天 · 约 60 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-6-周)
-
-订单需要同时进入审计和统计。若两个厨师从同一个盒子里取走订单，每笔只会到一人手里，适合分工。现在要的是每人一份完整记录，这叫**广播**。
-
-1. 把 `Printer` 简化为只向自己的 `Seen` 追加 `order.Id`。在 `Start()` 之前，用下面三行替换原注册，不要复用同一个处理器对象。
+想象收银台和厨房之间有一个取单盒。放单的人叫**生产者**，取单的人叫**消费者**。队列先放先取（FIFO）。`Channel<int>` 提供写端和读端。先在一条执行路线上轮流扮演两个人。
 
 ```csharp
-var audit = new Printer();
-var stats = new Printer();
-pipeline.HandleEventsWith(audit, stats);
+var box = Channel.CreateBounded<int>(2);
+Console.WriteLine(box.Writer.TryWrite(10));
+Console.WriteLine(box.Writer.TryWrite(11));
+Console.WriteLine(box.Writer.TryWrite(12));
+box.Writer.Complete();
+await foreach (int id in box.Reader.ReadAllAsync())
+    Console.WriteLine($"取出 {id}");
+Console.WriteLine("读完");
 ```
 
-2. 发送 0～9，正常排空后分别打印两个列表。用 `SequenceEqual` 核对每份与输入是否相同。不要在运行中从另一个线程枚举列表。
-3. 回忆 Channel：把 0～9 放进容量 10 的同一通道，结束写入，轮流用两个变量指向同一个 `Reader` 调用 `TryRead`。两边取出的总数是多少？
+1. 用两个空格子手推每次 `TryWrite` 后的内容。它只尝试一次。默认满时模式下，没位置就返回 `false`。
+2. 运行，核对第三笔是否出现在读端。容量改为 3，再运行。把 12 改为 1，观察是不是按数字排序。
+3. `Complete()` 表示以后不再写。`await foreach` 会等后续数据，在写端结束且存量读完后退出。把它和“暂时空了”区分开来。
 
-**过关**：Disruptor 两个列表各 10 笔、各自按序，业务输入只有 10 笔；同一 Channel 两个读者合计取 10 笔。若审计和统计要分别修改结果，先定义字段归属，不要两边同时给同一字段累加。
+**过关**：容量 2 时 `True、True、False`，接着取出 10、11，最后读完。容量 3 能读到第 3 笔。若没有“读完”，先检查写端有没有宣布结束。
 
-**想一想：两个处理器先后打印每个编号，能断定审计总在统计之前吗？**
+**想一想：已经 Complete，为什么还能读出 10？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-不能。并列注册没有规定它们之间的先后。每人只需要看到已发布的事件。要读另一个处理器的输出，必须明确指定依赖。
+关闭的是新增入口，已被接受的项仍在。取出也不等于做完业务，厨房拿到单之后还要做菜。
 
 </details>
 
-[上一天](../../Week2/Day5/README.md#d25-给等待设预算) · [目录](../../README.md) · [下一天：最慢的人决定复用](#d27-最慢的人决定复用)
-
-## D27 最慢的人决定复用
-
-第 6 周 · 第 2 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-6-周)
-
-两人共看同一张单，统计看完不代表审计也看完。框架用每个处理器报告的完成序号限制复用，这种保护进度通常叫 **gating sequence**。-1 表示还没完成第 0 笔。
-
-1. 复用[满环实验](../../Week2/Day5/README.md#d24-让环确定地变满)。容量 4，只有审计处理器在第 0 笔暂停；统计处理器不设门。先发 0～3，主流程等 `entered`，不要调用阻塞式的第 5 次申请。
-2. 用下面的语句等待快方追上，记录两方进度。若 `caughtUp` 为假，本轮没有得到想要的观察窗口，先放行再排查。不要直接读还在写入的 `Seen.Count`。
-
-```csharp
-bool caughtUp = SpinWait.SpinUntil(
-    () => pipeline.GetSequenceValueFor(stats) == 3, TimeSpan.FromSeconds(2));
-Console.WriteLine($"审计 {pipeline.GetSequenceValueFor(audit)}，统计 {pipeline.GetSequenceValueFor(stats)}");
-```
-
-3. 在这个窗口尝试一次 `ring.TryNext`，成功也必须填写并发布。`finally` 先放行再关机。新起一轮，不暂停审计；等两边都到 3 后再试同一笔。
-
-**过关**：第一轮审计 -1、统计 3，仍然拿不到第 5 格；第二轮拿得到序号 4，两边最终各 5 笔。若快方也停在 -1，检查是否把两人串联了、是否共用了同一扇门。
-
-**想一想：审计只需要三个字段，能异步慢慢处理吗？**
-
-<details>
-<summary>先自己回答，再展开</summary>
-
-可以先复制三个字段，再交给另一个有界通道。但要重新回答通道满了怎么办、退出时谁等审计落地、允许丢失吗。提早归还格子不代表审计已经完成。
-
-</details>
-
-[上一天](#d26-广播和分工) · [目录](../../README.md) · [下一天：用依赖保证先后](../../Week3/Day2/README.md#d28-用依赖保证先后)
+[上一天：先写内容再发布](../../Week2/Day5/README.md) · [课程目录](../../README.md) · [下一天：满了就等](../Day2/README.md)

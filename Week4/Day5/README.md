@@ -1,53 +1,56 @@
-# 第 8 周｜源码走读五：没事时线程在干什么
+# D20 填到一半出错
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 8 周阅读](../../阅读资料.md#第-8-周)
+第 4 周 · 第 5 天 · 约 75 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-4-周)
+
+[上一天：申请不等于发布](../Day4/README.md) · [课程目录](../../README.md) · [下一天：找到回绕的那一格](../../Week5/Day1/README.md)
 
 ## 开始前
 
-在 [Program.cs](Program.cs) 复用[最小程序](../../Week2/Day1/README.md#d17-第一次真正发布)，只改等待策略。这里测试的是消费者等消息，不是生产者等空位。默认先用 `BlockingWaitStrategy`，不用调整线程优先级。
+复制 [D17 的最小程序](../Day2/README.md) 到今天的 `Program.cs`，保留容量 4 和外层关闭逻辑。生产端的片段只替换外层 `try` 的内容。
 
-从仓库根目录运行 [WaitStrategyLab](WaitStrategyLab.csproj)：
+从仓库根目录运行 [FillFailureLab](FillFailureLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week4/Day5/WaitStrategyLab.csproj
+dotnet run -c Release --project ./Week4/Day5/FillFailureLab.csproj
 ```
 
-## D40 等待策略和处理器时间
+## 今日实验
 
-第 8 周 · 第 5 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-8-周)
+假设金额转换失败。若还没拿号，可以拒绝；拿过号就不能让后面的人永远等这个空缺。今天约定：已拿号的失败也交出去，但明确标成“内容不完整”。这与稍后“数据完整，但订单不合规”不同。
 
-等门铃可以坐着等通知，也可以一直看门口。前者通常更省 CPU，后者可能更快发现变化，但会占用运行机会。今天只测空闲代价，不凭它断言延迟高低。
-
-1. 一个处理器，先发一笔，限时等 `GetSequenceValueFor(printer) == 0`。在停止发布但尚未关机的窗口运行下面片段。计时结束再发第二笔，确认还能收到，然后正常关闭。
+1. 给 `OrderEvent` 增加 `public bool Filled;`。在回调开头检查它：为假时只记失败序号并 `return`，不使用金额。将下面片段放进生产端的外层 `try`，保持容量 4。
 
 ```csharp
-using var process = System.Diagnostics.Process.GetCurrentProcess();
-var before = process.TotalProcessorTime;
-var wall = System.Diagnostics.Stopwatch.StartNew();
-Thread.Sleep(1000);
-wall.Stop();
-process.Refresh();
-var cpu = process.TotalProcessorTime - before;
-Console.WriteLine($"经过 {wall.Elapsed.TotalMilliseconds:F0} ms，进程 CPU {cpu.TotalMilliseconds:F0} ms");
+for (int id = 0; id < 6; id++)
+{
+    if (id == 2) { Console.WriteLine("拿号前拒绝 2"); continue; }
+    using var slot = ring.PublishEvent();
+    var order = slot.Event();
+    order.Filled = false;
+    order.Id = id;
+    order.Amount = 0;
+    try
+    {
+        if (id == 5) throw new FormatException("金额错误");
+        order.Amount = 100;
+        order.Filled = true;
+    }
+    catch (FormatException ex) { Console.WriteLine(ex.Message); }
+}
 ```
 
-2. 分别换成 `BlockingWaitStrategy`、`YieldingWaitStrategy`。空闲机器上可选做短时 `BusySpinWaitStrategy`；忙等可能占满一颗逻辑核心，资源紧张就跳过。每轮用新进程，Release、无调试器。
-3. 回到源码找 `Monitor.Wait`、让出线程和持续检查条件的分支。阻塞策略等待生产者与等待前置处理器可能走不同路径。主线程此处的 `Sleep` 只用来留采样窗口。
+2. 写出序号 0～4 分别对应的订单号。最后一笔会再次用到第 0 格，为什么每次都要先写 `Filled = false`？
+3. 扩到 7 笔，检查最后一笔可以继续处理。最后把能提前做的解析移到拿号前，比较两种失败的账。
 
-### 源码定位
+**本周过关**：原始 6 笔中拒绝 1、发布 5；其中完整 4、填充失败 1，正常金额 400 分。能从空入口重建一个正常发布和关闭的程序，再说出失败时谁负责交出槽位。
 
-- [BlockingWaitStrategy.cs](https://github.com/disruptor-net/Disruptor-net/blob/912e2334d91e336209dfb34b26b7d0a24d30a6ae/src/Disruptor/BlockingWaitStrategy.cs)：追 `WaitFor` 的 `Monitor.Wait(_gate)`，再回到依赖组 `AggressiveSpinWaitFor` → `AggressiveSpinWaitForImpl`，看它何时调用 [AggressiveSpinWait.SpinOnce](https://github.com/disruptor-net/Disruptor-net/blob/912e2334d91e336209dfb34b26b7d0a24d30a6ae/src/Disruptor/AggressiveSpinWait.cs)。
-- [YieldingWaitStrategy.cs](https://github.com/disruptor-net/Disruptor-net/blob/912e2334d91e336209dfb34b26b7d0a24d30a6ae/src/Disruptor/YieldingWaitStrategy.cs) 的 `_spinTries`、`ApplyWaitMethod` 与 [BusySpinWaitStrategy.cs](https://github.com/disruptor-net/Disruptor-net/blob/912e2334d91e336209dfb34b26b7d0a24d30a6ae/src/Disruptor/BusySpinWaitStrategy.cs) 的 `WaitFor` 并排读。最后沿 `SequenceBarrier.CancelProcessing` 查三者的 `SignalAllWhenBlocking` 和取消检查。
-
-**本周过关**：留下两组实际经过时间、进程 CPU 时间和两笔完成记录。能用自己的话解释预分配、回绕保护、发布缺口、回调进度、空闲等待各解决什么问题。看不懂优化细节不影响进入下一周。
-
-**想一想：一秒内的进程 CPU 时间为什么可能大于一秒？**
+**想一想：出现异常时退出 using 会自动回滚吗？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-进程 CPU 时间会累加多个线程在各个核心上的用时。它除以实际经过时间，可近似得到这段时间平均占用的核心数，不是整机 CPU 百分比。
+不会。这个作用域的释放动作是发布，不是事务回滚。应尽量在申请前完成可能失败的工作；取得后先清旧状态，最后才标记完整，下游也必须检查。
 
 </details>
 
-[上一天](../../Week4/Day4/README.md#d39-消费循环的进度) · [目录](../../README.md) · [下一天：先有标准答案](../../Week5/Day1/README.md#d41-先有标准答案)
+[上一天：申请不等于发布](../Day4/README.md) · [课程目录](../../README.md) · [下一天：找到回绕的那一格](../../Week5/Day1/README.md)

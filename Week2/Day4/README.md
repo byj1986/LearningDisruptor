@@ -1,55 +1,49 @@
-# 第 5 周｜一次交几笔
+# D09 收到通知再读
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 5 周阅读](../../阅读资料.md#第-5-周)
+第 2 周 · 第 4 天 · 约 60 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-2-周)
+
+[上一天：原子操作](../Day3/README.md) · [课程目录](../../README.md) · [下一天：先写内容再发布](../Day5/README.md)
 
 ## 开始前
 
-把[最小程序](../Day1/README.md#d17-第一次真正发布)放入 [Program.cs](Program.cs)，容量改成 8。这节课只处理能直接赋值的正常输入。先复习[填充失败的约定](../Day2/README.md#d20-填到一半出错)，不要让批量操作掩盖半成品。
+在 `Main` 中用下面的代码替换 `await Task.CompletedTask;`。保留 `WaitHandleSample()` 的注释，完成当天实验后再选读 [WaitHandle 示例](MutexFundamentals.cs)。
 
-从仓库根目录运行 [BatchingLab](BatchingLab.csproj)：
+从仓库根目录运行 [SignalLab](SignalLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week2/Day4/BatchingLab.csproj
+dotnet run -c Release --project ./Week2/Day4/SignalLab.csproj
 ```
 
-## D23 两种批次
+## 今日实验
 
-第 5 周 · 第 3 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-5-周)
+交接一份写好的订单时，读者要知道“现在可以读了”。`ManualResetEventSlim` 像一扇门：`false` 表示关闭，`Set()` 打开，`Wait` 等它打开。它会保持打开，直到 `Reset()`。这和一次只让一个人进入的锁用途不同。
 
-生产者为少做几次申请，可以一次拿一段连续号码。消费者醒来时可能已经积了好几段，它会根据当时能处理的范围分批。因此回调的 `endOfBatch` 不表示“生产者发的那一包结束了”。
+1. 先在纸上标出哪一句写金额、哪一句发通知、哪一句读金额。再把这段放进 `Main`。
 
 ```csharp
-const int total = 10, size = 4;
-for (int sent = 0; sent < total; sent += size)
-{
-    int n = Math.Min(size, total - sent);
-    long hi = ring.Next(n);
-    long lo = hi - n + 1;
-    try
-    {
-        for (long s = lo; s <= hi; s++)
-        {
-            ring[s].Id = s;
-            ring[s].Amount = 100;
-        }
-    }
-    finally { ring.Publish(lo, hi); }
-}
+using var ready = new ManualResetEventSlim(false);
+int amount = 0;
+Task writer = Task.Run(() => { amount = 100; ready.Set(); });
+if (ready.Wait(TimeSpan.FromSeconds(2)))
+    Console.WriteLine(amount);
+else
+    Console.WriteLine("未收到通知");
+await writer;
+Console.WriteLine(ready.Wait(0));
 ```
 
-1. 用片段替换外层 `try` 内的单条发布。`Next(n)` 返回最后一个号 `hi`，两端都包含。先写下每批第一个号 `lo`。每次申请数量必须在 1 到环容量之间。
-2. 在回调里累计当前消费批的条数，遇到 `endOfBatch` 为真就记下长度并清零。分别用 `size = 1` 和 `4` 跑几轮，核对所有长度之和。
-3. 纸上推演第 2 格填充失败。若可能抛错，要先把整段所有槽位标为未填好，再逐个填写、逐个标为完整，最后交出整个已申请区间。列出未开始的格子会被怎样识别。
+2. 在启动任务前也打印一次 `ready.Wait(0)`，它只检查、不等待。再跑一轮，删掉 `ready.Set()`，保留超时分支。最后恢复它。
+3. 在正常轮加第二个等待读者，先把两个任务都保存好，等它们都退出再释放信号。不要在第一个读者通过时立即关门。
 
-**过关**：大小为 4 的生产批是 0～3、4～7、8～9，共 10 笔，编号和 45。消费批长度相加也是 10，不要求分法与生产批不同或相同。
+**过关**：正常轮从 `False` 到读出 100，最后仍为 `True`；漏通知轮进入超时分支。`using` 会在作用域结束时释放资源，因此不要让后台任务在退出后继续使用它。
 
-**想一想：只在 endOfBatch 为真时才统计这一笔，可以得到总笔数吗？**
+**想一想：如果写者在读者开始等之前就 Set 了呢？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-不能。那样数的是回调批次。应对每条累计，批尾可以用来一次性提交本地汇总，但不代表业务事务结束。
+门会保持打开，后来的读者也能通过。连续 `Set` 两次却不会储存两笔订单。需要每笔都保留时，应该用队列。
 
 </details>
 
-[上一天](../../Week2/Day3/README.md#d22-保留值还是保留引用) · [目录](../../README.md) · [下一天：让环确定地变满](../../Week2/Day5/README.md#d24-让环确定地变满)
+[上一天：原子操作](../Day3/README.md) · [课程目录](../../README.md) · [下一天：先写内容再发布](../Day5/README.md)

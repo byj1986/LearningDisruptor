@@ -1,79 +1,62 @@
-# 第 6 周｜校验之后才能算费
+# D12 满了就等
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 6 周阅读](../../阅读资料.md#第-6-周)
+第 3 周 · 第 2 天 · 约 75 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-3-周)
 
-[D28 用依赖保证先后](#d28-用依赖保证先后) · [D29 找到真正的完成点](#d29-找到真正的完成点)
+[上一天：第一条队列](../Day1/README.md) · [课程目录](../../README.md) · [下一天：取消与正常完成](../Day3/README.md)
 
 ## 开始前
 
-在 [Program.cs](Program.cs) 用[最小程序](../../Week2/Day1/README.md#d17-第一次真正发布)的入口，换掉 `Printer`。本实验只接收填充完整的订单。规则见[订单规格](../../Disrupt学习计划.md)：编号能被 10 整除的订单不计费，其余每笔 10 分。
+在文件顶部加 `using System.Threading.Channels;`，把 `Main` 改为 `private static async Task Main()`。下面两段是独立实验，分别运行。
 
-从仓库根目录运行 [SerialPipelineLab](SerialPipelineLab.csproj)：
+从仓库根目录运行 [ChannelBackpressureLab](ChannelBackpressureLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week3/Day2/SerialPipelineLab.csproj
+dotnet run -c Release --project ./Week3/Day2/ChannelBackpressureLab.csproj
 ```
 
-## D28 用依赖保证先后
+## 今日实验
 
-第 6 周 · 第 3 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-6-周)
-
-收费需要知道校验结果。仅仅先注册校验器，没有声明依赖，收费器可能读到旧值。`Then` 表示后面的处理器必须等前面的处理器交出相应进度。
-
-1. 给 `OrderEvent` 加 `public bool Valid;` 和 `public int Fee;`。在文件末尾定义下面两个类。生产者每次重新写 `Id` 和 `Amount`，并把 `Valid`、`Fee` 清零。
+把盒子缩成一格。写端比读端快时，下一个写入必须等出空位；下游速度限制上游，这叫**背压**。先不用随机延时，手动决定何时取走第一笔。
 
 ```csharp
-sealed class Check : IEventHandler<OrderEvent>
-{
-    public void OnEvent(OrderEvent e, long s, bool last)
-        => e.Valid = e.Id % 10 != 0;
-}
-
-sealed class Charge : IEventHandler<OrderEvent>
-{
-    public void OnEvent(OrderEvent e, long s, bool last)
-    {
-        e.Fee = e.Valid ? 10 : 0;
-        Console.WriteLine($"{e.Id}: {e.Valid}, {e.Fee}");
-    }
-}
+var box = Channel.CreateBounded<int>(1);
+await box.Writer.WriteAsync(10);
+var pending = box.Writer.WriteAsync(11);
+Console.WriteLine($"第二笔写完了吗？{pending.IsCompleted}");
+Console.WriteLine(await box.Reader.ReadAsync());
+await pending;
+box.Writer.Complete();
+Console.WriteLine(await box.Reader.ReadAsync());
 ```
 
-2. 在启动前只注册 `pipeline.HandleEventsWith(new Check()).Then(new Charge());`。发布 0～11，每笔金额 100 分，容量 8。纸上先走一遍编号 2 和 10，它们用同一格。
-3. 查最后的日志。让 `Charge` 在无效时直接 `return` 却不重写费用会有什么风险？试着找出哪一行负责防止上圈数据泄漏，最后保留显式写零。
+1. 第二次 `WriteAsync` 先拿到一个可以等待的结果（`ValueTask`，这里仅等待它一次）。读第一笔之前没有人能腾位。若立刻 `await pending`，程序会等谁？
+2. 另起一轮，让读者成为一个独立的异步方法。先调用它，再开始写。它遇到空盒时会把控制权交还调用方，无须额外 `Task.Run`。
 
-**过关**：0、10 无效，编号 2 收 10 分，编号 10 收 0 分。即使乱序启动了处理线程，单笔依赖仍由注册关系保证。排错时先检查用的是 `Then` 还是并列参数。
+```csharp
+var box = Channel.CreateBounded<int>(1);
+async Task<int> ReadSum()
+{
+    int sum = 0;
+    await foreach (int id in box.Reader.ReadAllAsync()) sum += id;
+    return sum;
+}
+Task<int> reader = ReadSum();
+try { for (int i = 0; i < 10; i++) await box.Writer.WriteAsync(i); }
+finally { box.Writer.TryComplete(); }
+Console.WriteLine(await reader);
+```
 
-**想一想：所有订单都检查完，收费才开始吗？**
+3. 改容量为 4，保持输入不变。把消费者改成返回笔数与总和。先写下预期，再运行。
 
-<details>
-<summary>先自己回答，再展开</summary>
+**过关**：第一轮看到 `False`、10、11；完整轮两种容量都是 10 笔、和 45。循环能退出是因为写者宣布结束，结果可靠是因为最后等了读者。
 
-不必。收费只需等所需序号的检查进度已经公布。校验处理后面的订单时，收费可以处理前面的订单，这就是流水线。
-
-</details>
-
-[上一天](../../Week3/Day1/README.md#d27-最慢的人决定复用) · [目录](../../README.md) · [下一天：找到真正的完成点](#d29-找到真正的完成点)
-
-## D29 找到真正的完成点
-
-第 6 周 · 第 4 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-6-周)
-
-业务希望得到“多少有效、多少无效、实际收了多少”。让最后一个处理器独占统计量，不让主流程边发布边算另一份可能不一致的账。
-
-1. 在昨天两个类后写 `Summary : IEventHandler<OrderEvent>`。只由它修改 `long` 计数。回调里把有效数、无效数分别累加，只有有效才加金额，所有订单都加 `e.Fee`。正确性轮另存编号列表。
-2. 保存 `var summary = new Summary();`，在昨天的注册链尾接 `.Then(summary)`。去掉 `Charge` 的逐笔输出。发布 0～19，先看 `Id = 0, 9, 10, 11` 四笔，再核对整批。
-3. 在普通 `for` 循环中独立算一份参考结果，不能只读回处理器的字段当期望值。把输入分别改为 0、1、1000 笔，每轮重建处理器。主控正常排空后再比较。
-
-**过关**：20 笔时有效 18、无效 2、有效金额 1800 分、费用 180 分；1000 笔时为 900、100、90000、9000。1 笔输入仅有编号 0，应该正常到达汇总但不收费。少了无效单也算失败。
-
-**想一想：已知校验处理器的序号为 19，可以宣布这 20 笔都已入账吗？**
+**想一想：容量从 1 改成 4 是不是让厨房每秒多做三单？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-还不能。它只证明校验已报告到 19。计费与汇总可能有积压。要看最终阶段是否完成，有错误时还要核对它们的业务结局。
+只多了三个等待位置，处理每单的时间没变。它可以缓冲短暂高峰，不能一直吸收持续超出的流量。
 
 </details>
 
-[上一天](#d28-用依赖保证先后) · [目录](../../README.md) · [下一天：哪些事可以并行](../../Week3/Day3/README.md#d30-哪些事可以并行)
+[上一天：第一条队列](../Day1/README.md) · [课程目录](../../README.md) · [下一天：取消与正常完成](../Day3/README.md)

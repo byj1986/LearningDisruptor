@@ -1,73 +1,63 @@
-# 第 10 周｜慢的那一笔等了多久
+# D24 让环确定地变满
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 10 周阅读](../../阅读资料.md#第-10-周)
+第 5 周 · 第 4 天 · 约 75 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-5-周)
 
-[D48 从单笔到尾延迟](#d48-从单笔到尾延迟) · [D49 匀速和突发](#d49-匀速和突发)
+[上一天：两种批次](../Day3/README.md) · [课程目录](../../README.md) · [下一天：给等待设预算](../Day5/README.md)
 
 ## 开始前
 
-从[第 46 天](../Day3/README.md#d46-完成吞吐量)复制两个版本到 [Program.cs](Program.cs)。本次使用独立的延迟实验，不把采样轮当成无采样吞吐量。只用一个进程内的 `Stopwatch` 时间戳，输入编号唯一且连续。
+把[第 17 天的程序](../../Week4/Day2/README.md)复制到 [Program.cs](Program.cs)，保持容量 4、`Single` 和一个处理器。重看[第 9 天的门](../../Week2/Day4/README.md)。实验有意让消费者停住，务必先写好放行路径。
 
-从仓库根目录运行 [LatencyBurstBenchmark](LatencyBurstBenchmark.csproj)：
+从仓库根目录运行 [BackpressureLab](BackpressureLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week5/Day4/LatencyBurstBenchmark.csproj
+dotnet run -c Release --project ./Week5/Day4/BackpressureLab.csproj
 ```
 
-## D48 从单笔到尾延迟
+## 今日实验
 
-第 10 周 · 第 3 天 · 约 90 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-10-周)
+第 0 笔正在处理，生产者能不能把同一格借给第 4 笔？今天用两扇门固定现场，一扇告诉主流程“我进来了”，另一扇让主流程决定“现在可以继续”。
 
-平均值会藏起极慢的少数订单。把每笔从首次尝试到业务完成的时间从小到大排好。P99 表示至少 99% 的样本不超过这个值，不是“最慢 1% 的平均值”。
-
-1. 提前分配两个长度为 `n` 的 `long[]` 数组，按**业务编号**索引。生产者在第一次申请或写入之前记 `attempt[id]`，重试不覆盖。消费者在 `Apply` 后记 `finish[id]`。写完末笔时间戳再发完成通知。
-2. 确认每个编号恰好到达一次，时间齐全且完成不早于尝试。全部停止写入后用 `Stopwatch.GetElapsedTime(attempt[i], finish[i]).TotalMilliseconds` 转成毫秒。用数组副本排序。
+1. 将处理器声明改成 `sealed class Printer(ManualResetEventSlim entered, ManualResetEventSlim release) : IEventHandler<OrderEvent>`。在 `OnEvent` 开头加下面一段，`Expired` 是处理器新增的 `public bool Expired;`。
 
 ```csharp
-static double Percentile(double[] sorted, double p)
+if (sequence == 0)
 {
-    if (sorted.Length == 0 || !(p > 0 && p <= 1))
-        throw new ArgumentOutOfRangeException();
-    int index = (int)Math.Ceiling(p * sorted.Length) - 1;
-    return sorted[index];
+    entered.Set();
+    if (!release.Wait(TimeSpan.FromSeconds(10))) Expired = true;
 }
 ```
 
-3. 用 1～100 的整数毫秒做手工测试，再把第 100 个改成 10000。对实际输入记录样本量、P50、P95、P99、最大值，每轮分开算。传入 `0.99` 而非 `99`。至少采集 10000 笔，少量样本只验证公式。
+2. 注册前分别 `new ManualResetEventSlim(false)` 创建 `entered` 和 `release`，传入 `var printer = new Printer(entered, release);`，注册这个实例。正常关闭并确认无人再用后才释放信号。
+3. 将生产端的 `try` 内容换成下面的片段。**在外层 `finally` 的第一行写 `release.Set();`，然后才执行原来的限时关闭**。主流程不能用会一直等空位的 `Next()` 申请第 5 笔，否则没人开门。
 
-**过关**：手工样本改动前后 P99 都为 99，最大值从 100 到 10000。实际每轮有 `n` 个完整样本。若一笔都没有，报告无样本，不填零。不要用环下标存历史。
+```csharp
+for (int i = 0; i < 4; i++)
+{
+    using var slot = ring.PublishEvent();
+    slot.Event().Id = i;
+    slot.Event().Amount = 100;
+}
+if (!entered.Wait(TimeSpan.FromSeconds(3))) throw new TimeoutException();
+Console.WriteLine($"已发布 {ring.Cursor}，已完成 {pipeline.GetSequenceValueFor(printer)}");
+if (ring.TryNext(out long s))
+{
+    try { ring[s].Id = 4; ring[s].Amount = 100; }
+    finally { ring.Publish(s); }
+    Console.WriteLine("意外拿到号，检查暂停是否超时");
+}
+else Console.WriteLine("第 5 笔没有空位");
+```
 
-**想一想：为什么提交成功后才开始计时可能美化结果？**
+**过关**：暂停窗口内游标 3、处理进度 -1（还没完成第一笔）、尝试失败。放行后收齐 4 笔，`Expired` 必须为假。若调试断点耗尽了 10 秒，整轮重做。
 
-<details>
-<summary>先自己回答，再展开</summary>
-
-满环或满队列时，调用方可能先等很久才能交进去。首次尝试前记时间戳才能让这段等待进入本次口径，但它还没有计入发起之前的迟到。
-
-</details>
-
-[上一天](../../Week5/Day3/README.md#d47-速度的资源成本) · [目录](../../README.md) · [下一天：匀速和突发](#d49-匀速和突发)
-
-## D49 匀速和突发
-
-第 10 周 · 第 4 天 · 约 90 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-10-周)
-
-若发送者被堵住，它实际发起下一笔时已经迟了。只看发起之后的等待，系统越堵，反而越可能漏掉这部分时间。加入第三个时间戳：原计划什么时候发。
-
-1. 取两个实现第 46 天完成速率中位数中较小者 `R`。先用约 `0.25 × R` 的目标速率，选窗口 `W` 秒、总量 `n`，让 `n/W` 接近目标。两个实现用同一组 `n` 和 `W`，从发送起点算绝对时刻。
-2. 匀速时编号 `i` 的计划偏移是 `i * W / (double)n` 秒。突发时分成 10 组，同一组同时到期，偏移为 `((long)i * 10 / n) * (W / 10.0)` 秒，括号前半段用整数除法。用 `Stopwatch.Frequency` 换算成时间戳单位。先用 20 笔手算前四个时刻。
-3. 未到点就等，到点后逐条发；若已迟到立即尝试，不重排后续计划。对每笔记录计划 `P`、实际首次尝试 `A`、完成 `F`。分别统计 `A-P`、`F-A`、`F-P` 的 P99，另记窗口内发起数、窗口外补发数、最终完成数。等待方法两边一致。
-4. 固定容量 1024，只改变到达形状。选做：只改容量为 64 重复相同突发。若连低负载匀速都大量迟到，先单独测试发送循环的定时精度，不能都怪队列。
-
-**过关**：对同一笔，计划后 3 ms 才尝试，再花 5 ms 完成，合计 8 ms。两边各有匀速与突发记录，能说明是发送跟不上还是送出后等得久。没有达到目标速率时照实记录。
-
-**想一想：两个分段的 P99 相加就是端到端 P99 吗？**
+**想一想：改成更大的环就能去掉放行逻辑吗？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-不是。两个分段各自最慢的可能不是同一笔。必须先按编号逐笔算 `F-P`，然后再求百分位。
+不能。消费者还停在第一笔，扩大容量只会推迟第一次失败。`TryNext` 失败时没取得号，不能读写该槽位或调用发布。
 
 </details>
 
-[上一天](#d48-从单笔到尾延迟) · [目录](../../README.md) · [下一天：能解释自己的选择](../../Week5/Day5/README.md#d50-能解释自己的选择)
+[上一天：两种批次](../Day3/README.md) · [课程目录](../../README.md) · [下一天：给等待设预算](../Day5/README.md)

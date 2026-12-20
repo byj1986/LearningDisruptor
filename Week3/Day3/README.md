@@ -1,42 +1,51 @@
-# 第 6 周｜两条支路再汇合
+# D13 取消与正常完成
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 6 周阅读](../../阅读资料.md#第-6-周)
+第 3 周 · 第 3 天 · 约 60 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-3-周)
+
+[上一天：满了就等](../Day2/README.md) · [课程目录](../../README.md) · [下一天：序号与下标](../Day4/README.md)
 
 ## 开始前
 
-把[昨天的三阶段程序](../Day2/README.md#d29-找到真正的完成点)复制到 [Program.cs](Program.cs)。先保留原输出作为对照。图里的每个点代表一个处理阶段，每条依赖表示谁需要先看到谁的结果。这种连接方式也叫消费拓扑。
+在文件顶部加 `using System.Threading.Channels;`，入口改为 `private static async Task Main()`。第 3 步再复制 [D12 的双角色版本](../Day2/README.md)。
 
-从仓库根目录运行 [DiamondPipelineLab](DiamondPipelineLab.csproj)：
+从仓库根目录运行 [ChannelCancellationLab](ChannelCancellationLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week3/Day3/DiamondPipelineLab.csproj
+dotnet run -c Release --project ./Week3/Day3/ChannelCancellationLab.csproj
 ```
 
-## D30 哪些事可以并行
+## 今日实验
 
-第 6 周 · 第 5 天 · 约 90 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-6-周)
-
-昨天的 `Charge` 读取 `Valid`，不能直接与校验并排。先改业务分工：一个人只判断合规，另一个只算“如果有效应该收多少”，最后一人做决定。这就是两条支路汇合的菱形结构。
-
-1. 给事件加 `int Candidate`。把 `Charge` 改为 `Quote`，它只读 `Amount`，只写 `Candidate = Amount / 10`。校验器仍然只读编号、只写 `Valid`。发布前清理两个输出。
-2. 在 `Summary` 开头计算 `e.Fee = e.Valid ? e.Candidate : 0;`，其余核算不变。注册改为下面这一行。两个前置都报告了相应进度，汇总才可处理。
+昨天是“今天收工，剩下的做完”。取消则是“请停止目前的操作”。`CancellationTokenSource` 发出请求，`Token` 交给愿意响应的操作。取消不会撤回已经成功写入的订单。
 
 ```csharp
-pipeline.HandleEventsWith(new Check(), new Quote()).Then(summary);
+using var stop = new CancellationTokenSource();
+var box = Channel.CreateBounded<int>(1);
+await box.Writer.WriteAsync(10);
+var pending = box.Writer.WriteAsync(11, stop.Token);
+stop.Cancel();
+try { await pending; }
+catch (OperationCanceledException) when (stop.IsCancellationRequested)
+{
+    Console.WriteLine("取消第二笔");
+}
+finally { box.Writer.TryComplete(); }
+await foreach (var id in box.Reader.ReadAllAsync()) Console.WriteLine(id);
 ```
 
-3. 运行 20 和 1000 笔，与昨天逐项对比。单独记录编号 10 的候选费用、实际费用。如果不符，检查 `Quote` 有没有读取 `Valid`。
-4. 验证依赖：按[第 27 天](../Day1/README.md#d27-最慢的人决定复用)只暂停校验第 0 笔，先发 4 笔。等报价进度到 3，检查汇总仍为 -1。`finally` 放行再排空。交换暂停方复跑是选做。
+1. 这次读者在取消后才来，为什么第二笔一定要等？看看读端最后收到了谁。不要把已取消的令牌交给负责清空存量的读者。
+2. 做正常对照：把 `stop.Cancel();` 换成 `Console.WriteLine(await box.Reader.ReadAsync());`，其余不动。把提前取出的那一笔也算上。
+3. 给昨天的双角色版本加一个共同的停止令牌。用 `CancelAfter` 作实验期限，传给写操作和 `ReadAllAsync`；捕获预期取消，写端仍在 `finally` 结束，观察读任务结局。若两端都取消，单独记录未处理数。
 
-**本周过关**：结果与串行版一致，编号 10 的候选为 10、实际为 0。能分别给“都要完整副本”“B 要 A 的结果”“C 要 A 和 B 的结果”写出注册语句。这里共享同一事件，“副本”指处理机会，不是自动深拷贝。
+**过关**：受控取消轮输入 2、写成 1、取消 1、读出 1；正常轮写成 2、读出 2。双角色轮的实际笔数可以变，不能把取消当成功。
 
-**想一想：分成三个处理器一定更快吗？**
+**想一想：`await reader.WaitAsync(超时时间)` 超时与取消 reader 是一回事吗？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-不一定。判断和除法很便宜，跨线程交接本身也花时间。依赖图先回答哪些操作必须有先后；是否值得拆开需要和同样工作量的单处理器对照。
+前者只结束这次等待。要停下读者，得向读者使用的令牌发请求，再观察它是否真的结束。若它从未检查令牌，可能还在运行。
 
 </details>
 
-[上一天](../../Week3/Day2/README.md#d29-找到真正的完成点) · [目录](../../README.md) · [下一天：两个生产者](../../Week3/Day4/README.md#d31-两个生产者)
+[上一天：满了就等](../Day2/README.md) · [课程目录](../../README.md) · [下一天：序号与下标](../Day4/README.md)

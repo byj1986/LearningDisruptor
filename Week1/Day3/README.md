@@ -1,90 +1,44 @@
-# 第 2 周｜线程间怎样交接数据
+# D03 用任务取回结果
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 2 周阅读](../../阅读资料.md#第-2-周)
+第 1 周 · 第 3 天 · 约 60 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-1-周)
 
-[D09 收到通知再读](#d09-收到通知再读) · [D10 先写内容再发布](#d10-先写内容再发布)
+[上一天：启动与汇合](../Day2/README.md) · [课程目录](../../README.md) · [下一天：异步等待](../Day4/README.md)
 
 ## 开始前
 
-从 [Program.cs](Program.cs) 的空 `Main` 开始，签名改成 `private static async Task Main()`。今天起自己写小实验。下面的代码放在方法体里，各段独立运行。每轮重新创建信号，不需要先研究处理器缓存。
+本项目自带求和方法和 [V3 示例](Exercise.Part1.cs)。默认入口调用 `await AccumulateCompareV3();`。任务和线程池的扩展示例分别在 [Part3](Part3.TaskBasedAsync.cs) 和 [Part4](Part4.ThreadPool.cs)。
 
-从仓库根目录运行 [VisibilityLab](VisibilityLab.csproj)：
+从仓库根目录运行 [TaskResultLab](TaskResultLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week1/Day3/VisibilityLab.csproj
+dotnet run -c Release --project ./Week1/Day3/TaskResultLab.csproj
 ```
 
-## D09 收到通知再读
+## 今日实验
 
-第 2 周 · 第 4 天 · 约 60 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-2-周)
+昨天要自己准备变量装结果。今天拿到一张“取件单”：`Task<long>` 表示一次最终会给出 `long`、失败或取消的操作。线程是执行者，任务是对操作的描述。**线程池**是一组可以反复接活的线程。
 
-交接一份写好的订单时，读者要知道“现在可以读了”。`ManualResetEventSlim` 像一扇门：`false` 表示关闭，`Set()` 打开，`Wait` 等它打开。它会保持打开，直到 `Reset()`。这和一次只让一个人进入的锁用途不同。
-
-1. 先在纸上标出哪一句写金额、哪一句发通知、哪一句读金额。再把这段放进 `Main`。
+1. 只启用 `await AccumulateCompareV3();`，先看第一个 `Task<long>`。`Task.Run` 把计算交给线程池，`await` 在这里先读作“等好并取出结果”。
+2. 暂时用以下片段替换这次调用，先写出 `job` 与 `value` 各自的类型。`IsCompleted` 是此刻的一张快照。
 
 ```csharp
-using var ready = new ManualResetEventSlim(false);
-int amount = 0;
-Task writer = Task.Run(() => { amount = 100; ready.Set(); });
-if (ready.Wait(TimeSpan.FromSeconds(2)))
-    Console.WriteLine(amount);
-else
-    Console.WriteLine("未收到通知");
-await writer;
-Console.WriteLine(ready.Wait(0));
+Task<long> job = Task.Run(() => AccumulateCore(1, 4));
+Console.WriteLine(job.IsCompleted);
+long value = await job;
+Console.WriteLine(value);
 ```
 
-2. 在启动任务前也打印一次 `ready.Wait(0)`，它只检查、不等待。再跑一轮，删掉 `ready.Set()`，保留超时分支。最后恢复它。
-3. 在正常轮加第二个等待读者，先把两个任务都保存好，等它们都退出再释放信号。不要在第一个读者通过时立即关门。
+3. 把求和范围换大。在任务内部和启动它的地方分别打印 `Environment.CurrentManagedThreadId`。最后恢复 V3，找出哪两个任务是先启动、后一起等的。
 
-**过关**：正常轮从 `False` 到读出 100，最后仍为 `True`；漏通知轮进入超时分支。`using` 会在作用域结束时释放资源，因此不要让后台任务在退出后继续使用它。
+**过关**：能解释为什么第一行可以是 `True` 或 `False`，第二行必须是 10（小样本）。V3 有三次求和，每次都用自己的局部变量，没有共同修改总数。
 
-**想一想：如果写者在读者开始等之前就 Set 了呢？**
+**想一想：三个 Task 一定需要三条新线程吗？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-门会保持打开，后来的读者也能通过。连续 `Set` 两次却不会储存两笔订单。需要每笔都保留时，应该用队列。
+不一定。线程池可以复用线程，同一线程可以先后运行多个任务。有的任务只是表示一段等待，例如明天的计时器，等待期间不需要一条专用线程。
 
 </details>
 
-[上一天](../../Week1/Day2/README.md#d08-原子操作) · [目录](../../README.md) · [下一天：先写内容再发布](#d10-先写内容再发布)
-
-## D10 先写内容再发布
-
-第 2 周 · 第 5 天 · 约 75 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-2-周)
-
-昨天的门既提供等待，也让读者在通过后看见写者在通知前写好的数据。今天把“发布”单独拿出来看。只做一次交接，一个写者，一个读者，发布后不再改内容。
-
-`Volatile.Write` 像贴上“已写完”的标签；读者用 `Volatile.Read` **读到这个标签后**才读内容。它们约束相关内存操作的先后。它们不替你排队，也不承诺多久一定看到更新。
-
-```csharp
-int amount = 0, ready = 0;
-Task writer = Task.Run(() =>
-{
-    amount = 100;
-    Volatile.Write(ref ready, 1);
-});
-bool seen = SpinWait.SpinUntil(
-    () => Volatile.Read(ref ready) == 1, TimeSpan.FromSeconds(2));
-if (seen) Console.WriteLine(amount);
-else Console.WriteLine("未观察到发布");
-await writer;
-```
-
-1. 运行并标出四个动作：写金额、写标记、读到 1、读金额。`SpinUntil` 反复检查条件，会占用线程；这里只用来做短实验。
-2. 第二轮不写标记，验证超时后不会读取金额。不要靠删去 `Volatile` 后偶尔读到旧值来证明规则。
-3. 想象写者在读者取金额前又把金额改成 200。画出读者看到 1 却取得 200 的顺序。下周解决“第二笔来了怎么办”。
-
-**本周过关**：能为“扣款检查和更新”“给计数器加一”“等交接通知”各选一种工具。能说出这个标志方案为什么只做一次，写不出时重跑昨天的双读者实验。
-
-**想一想：把 count 读写都改成 Volatile，能解决第 6 天的问题吗？**
-
-<details>
-<summary>先自己回答，再展开</summary>
-
-不能。两个人仍可以分别读到 0，再分别写回 1。可见性回答“看到发布后能读哪些内容”，原子性回答“这次更新中间能否被插入别的更新”。
-
-</details>
-
-[上一天](#d09-收到通知再读) · [目录](../../README.md) · [下一天：第一条队列](../../Week1/Day4/README.md#d11-第一条队列)
+[上一天：启动与汇合](../Day2/README.md) · [课程目录](../../README.md) · [下一天：异步等待](../Day4/README.md)

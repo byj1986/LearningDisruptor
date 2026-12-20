@@ -1,7 +1,11 @@
-internal static class Program
+internal static partial class Program
 {
-    private static void Main()
+    private static async Task Main()
     {
-        // 请按照当天 README.md 手写练习代码。
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+        await AccumulateCompareV5();
+        // await AccumulateCompare();
+        // await AcceptanceChecklist();
     }
 }

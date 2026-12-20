@@ -1,61 +1,44 @@
-# 第 5 周｜同一格为何变成另一笔订单
+# D08 原子操作
 
-[课程目录](../../README.md) · [学习约定](../../Disrupt学习计划.md) · [第 5 周阅读](../../阅读资料.md#第-5-周)
+第 2 周 · 第 3 天 · 约 60 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-2-周)
 
-[D21 找到回绕的那一格](#d21-找到回绕的那一格) · [D22 保留值还是保留引用](#d22-保留值还是保留引用)
+[上一天：锁住完整的一步](../Day2/README.md) · [课程目录](../../README.md) · [下一天：收到通知再读](../Day4/README.md)
 
 ## 开始前
 
-以[第 17 天的完整程序](../Day1/README.md#d17-第一次真正发布)为底稿，复制到 [Program.cs](Program.cs)。保留容量 4 和单生产者。只在正常完成后检查旧引用，不在另一个线程还在改写时读取它。
+把 [D06](../Day1/README.md) 的双任务计数复制到本项目 `Main`，替换 `await Task.CompletedTask;`。可选读 [Exchange 与 CAS 练习](InterLockedExchange.cs)。
 
-从仓库根目录运行 [SequenceWrapLab](SequenceWrapLab.csproj)：
+从仓库根目录运行 [AtomicOperationsLab](AtomicOperationsLab.csproj)（[项目入口](Program.cs)）：
 
 ```powershell
-dotnet run -c Release --project ./Week2/Day3/SequenceWrapLab.csproj
+dotnet run -c Release --project ./Week2/Day3/AtomicOperationsLab.csproj
 ```
 
-## D21 找到回绕的那一格
+## 今日实验
 
-第 5 周 · 第 1 天 · 约 60 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-5-周)
+如果共享动作只有一个整数加一，可以让 `Interlocked.Increment` 一次完成更新。其他线程不能插进这次操作的读和写之间，这叫**原子性**。`ref` 表示把原变量交给方法修改。
 
-环保存的是四个可反复填写的对象，不是所有订单的历史。今天把业务编号、框架序号、数组下标和对象身份分开。
+1. 回到双任务计数程序，改用 `Interlocked.Increment(ref count);`。比较无保护、同一把锁和原子递增，保留各自的输出，不做速度排名。
+2. 现在只有一张票，初值 0 表示无人领取。下面先用顺序调用了解“旧值符合预期才换新值”（比较并交换，CAS）。
 
-1. 把工厂换成带计数的版本 `() => { created++; return new OrderEvent(); }`，提前定义 `int created = 0;`。在构造后和排空后各打印一次。
-2. 用[第 18 天的循环](../Day1/README.md#d18-怎样知道全部处理完)发 9 笔，订单号从 100 开始。回调里打印 `sequence`、`sequence % 4` 和 `order.Id`。先预测序号 0、4、8 的三行。
-3. 在 `Printer` 中加 `private OrderEvent? first;`。序号 0 时保存引用，序号 4、8 时只做 `ReferenceEquals(first, order)`。这是验证身份的受控实验，不能把保留槽位引用当业务做法。
+```csharp
+int owner = 0;
+int a = Interlocked.CompareExchange(ref owner, 11, 0);
+int b = Interlocked.CompareExchange(ref owner, 22, 0);
+Console.WriteLine($"第一次看见 {a}，第二次看见 {b}，最终 {owner}");
+```
 
-**过关**：工厂计数始终是 4；三行的格子都是 0，订单为 100、104、108，两次比较都为真。若所有格子都指向一个对象，检查工厂是否每次都返回同一个实例。
+3. 对调 11 和 22。再让两个任务各执行一次同样的领取操作，返回旧值，等齐后统计有几个旧值是 0。每轮把 `owner` 重新置 0。
 
-**想一想：想处理一百万笔，需要把环设成一百万格吗？**
+**过关**：计数仍为 200000。顺序轮看到 0、11、11；并发轮恰好一人读到旧值 0。CAS 失败时没有自动重试。
 
-<details>
-<summary>先自己回答，再展开</summary>
-
-不需要。容量限制的是当前能占用多少位置，不是程序一生能处理几笔。处理器推进，旧格就能再次借出。
-
-</details>
-
-[上一天](../../Week2/Day2/README.md#d20-填到一半出错) · [目录](../../README.md) · [下一天：保留值还是保留引用](#d22-保留值还是保留引用)
-
-## D22 保留值还是保留引用
-
-第 5 周 · 第 2 天 · 约 60 分钟 · [开始前](#开始前) · [项目入口](Program.cs) · [按需阅读](../../阅读资料.md#第-5-周)
-
-`OrderEvent` 是类。把它赋给另一个变量，相当于再记一份同一格的地址。若日后还要查订单，应复制自己真正需要的值。
-
-1. 保留昨天的 9 笔。用第 18 天的方法保存处理器变量。在 `Printer` 中建两个列表：`public readonly List<OrderEvent> Refs = new();` 和 `public readonly List<long> Ids = new();`。
-2. 回调里依次 `Refs.Add(order);`、`Ids.Add(order.Id);`。等停写并正常排空后，再检查两个列表的第 0、4、8 项。不要在回调之外修改环中对象。
-3. 加一个可空的 `string? Note` 字段。故意只给序号 0 写 `"加急"`，观察序号 4，再修成每次赋值 `order.Note = i == 0 ? "加急" : null;`。把两个实验用的错误写法删掉。
-
-**过关**：结束时引用列表这三项指向的 `Id` 都为 108；数值列表仍是 100、104、108。修正后第 4 号不会继承“加急”。若两边都没变，检查是否真的写了超过一圈。
-
-**想一想：以后要把订单交给异步数据库操作，能直接把 order 传过去吗？**
+**想一想：两次原子操作能否保证余额和流水一起更新？**
 
 <details>
 <summary>先自己回答，再展开</summary>
 
-不能假定异步操作会在回调返回前读完。先复制必要字段，再交给有容量限制的后续流程。若字段本身是可变数组，复制引用仍不够。不要把同步 `OnEvent` 写成 `async void`。
+不能。两次操作之间仍有空隙。先用同一把锁维护跨字段规则，或者让一个消费者独占这份状态。后面汇总订单会用后一种方式。
 
 </details>
 
-[上一天](#d21-找到回绕的那一格) · [目录](../../README.md) · [下一天：两种批次](../../Week2/Day4/README.md#d23-两种批次)
+[上一天：锁住完整的一步](../Day2/README.md) · [课程目录](../../README.md) · [下一天：收到通知再读](../Day4/README.md)

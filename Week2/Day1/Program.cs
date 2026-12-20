@@ -1,7 +1,9 @@
-internal static class Program
+internal static partial class Program
 {
-    private static void Main()
+    private static async Task Main()
     {
         // 请按照当天 README.md 手写练习代码。
+
+        await Task.CompletedTask;
     }
 }
