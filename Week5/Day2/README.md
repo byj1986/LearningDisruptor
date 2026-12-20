@@ -27,8 +27,8 @@ dotnet run --project "ChannelPipeline.csproj"
 
 **带着这两个问题读：**
 
-1. 如何保证 Channel 与 Disruptor 比较的是同等容量、同等业务逻辑与同等单生产单消费语义？
-2. Channel 使用引用类型（`class`）与值类型（`readonly record struct`）载荷在内存分配上有何本质差异？
+1. 对照容量 1024、单生产单消费、满时等待的 Disruptor 实验，`BoundedChannelOptions` 的容量、`SingleWriter`、`SingleReader` 和 `FullMode` 应怎样设置？正常结束时谁负责关闭写端？
+2. 同样只传订单编号和整数金额，每次 `new` 一个 `class` 与按值写入 `readonly record struct` 时，Channel 分别传递什么？哪种写法额外创建了逐条消息对象？
 
 ## 开始前
 
@@ -99,9 +99,9 @@ dotnet run --project "ChannelPipeline.csproj"
 
 ## 不看资料回答
 
-1. 为什么相同事件数量不一定表示相同工作量？
-2. 复制快照和复用槽位的分配差异应该如何记录？
-3. 若目标是只比较队列，为什么还需控制对象生命周期？
+1. 两边都输入 100000 条订单，但 Disruptor 广播给两个处理器，Channel 由两个读者分摊。无失败、无重试时，两边合计各处理多少次？怎样改回本日的可比配置？
+2. 将 Disruptor 的槽位对象直接写进 Channel，写入成功后立即返回回调。若读者在该槽位被复用后才取出消息，读到的可能是哪笔订单？应在哪一步复制哪些字段？
+3. 若 Channel 版每条都新建对象而 Disruptor 版复用槽位，仅凭分配量差异能否判断队列本身的开销？如何只改变 Channel 的载荷类型做一次对照？
 
 ## 选做拓展
 

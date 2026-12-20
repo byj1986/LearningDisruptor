@@ -27,8 +27,8 @@ dotnet run --project "EventProcessorLab.csproj"
 
 **带着这两个问题读：**
 
-1. 消费者对外公布的 `Sequence` 是在逐条回调时更新，还是在批次结束/异常路径更新？
-2. 6.0.1 中 `EventProcessor` 与 `BatchEventProcessor` 分别服务于哪个处理器接口？
+1. 从 6.0.1 的 `EventProcessorFactory` 出发，分别追踪 `IEventHandler<T>` 和 `IBatchEventHandler<T>`。要找逐条调用 `OnEvent` 并传入 `endOfBatch` 的循环，应进入哪个处理器类？
+2. 在这个循环中，找到下一待处理序号、当前可用上界和对外公布的 `Sequence`。正常处理完一批与回调抛错后记录并继续时，分别在哪一步更新 `Sequence`？
 
 ## 开始前
 
@@ -98,9 +98,9 @@ dotnet run --project "EventProcessorLab.csproj"
 
 ## 不看资料回答
 
-1. 进度滞后于当前回调位置是否必然是bug？
-2. 消费者停止时如何唤醒或结束其等待？
-3. 异常处理策略改变后哪些进度与统计假设也需要调整？
+1. 上一批已完成到 7，本批范围是 8～11。默认逐条处理时，回调暂停在 10，对外进度仍为 7 是否正常？哪条回调会收到 `endOfBatch = true`？
+2. 一次在处理器等待新事件时调用 `Halt()`，另一次在 `OnEvent` 内等待自设信号时调用。哪种等待能由框架通知结束，哪种需要实验代码主动释放？
+3. 序号 10 的回调抛错。异常处理器记录后返回与重新抛出时，序号 11 分别还有没有机会被当前循环处理？为什么不能把对外进度直接换算成业务成功数？
 
 ## 选做拓展
 

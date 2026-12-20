@@ -29,8 +29,8 @@ dotnet run --project "VisibilityLab.csproj"
 
 **带着这两个问题读：**
 
-1. 发布标志前后各允许观察哪些数据？
-2. CAS更新失败和等待通知超时应该怎样识别？
+1. 写线程依次写入 `x = 10`、`y = 20`，再用 `Volatile.Write` 把 `ready` 设为 1，之后不再修改。读线程用 `Volatile.Read` 读到什么值时，才能依赖这两个字段已经写好？
+2. `CompareExchange(ref count, next, old)` 和 `ManualResetEventSlim.Wait(500)` 分别返回什么？怎样从返回值判断更新没成功或等待已超时？
 
 ## 开始前
 
@@ -102,9 +102,9 @@ Volatile发布、信号通知、CAS递增三个练习及超时用例。
 
 ## 不看资料回答
 
-1. Volatile为什么不能代替所有lock？
-2. CompareExchange如何判断本次更新是否成功？
-3. 可见性实验为何不应依赖重现某种错误结果？
+1. 两个任务都用 `Volatile.Read` 读出计数，再用 `Volatile.Write` 写回旧值加一。怎样的执行顺序仍会丢失一次更新？这里缺少哪种保证？
+2. 某任务读到 `count = 7`，尝试用 `CompareExchange` 把 7 改成 8，返回值却是 8。本次递增算成功吗？若没有其他写入，下一次应比较和写入什么值？
+3. 通知实验连续 100 轮读到正确数据，但有一轮故意不调用 `Set()`。这轮等待超时后能把两个字段当成有效结果吗？前 100 轮的成功为什么不能代替就绪检查？
 
 ## 选做拓展
 
