@@ -1,11 +1,6 @@
-internal static partial class Program
+internal static class Program
 {
-    private static async Task Main()
+    private static void Main()
     {
-        #region WaitHandle 类和轻型同步类型
-        // WaitHandleSample();
-        #endregion
-
-        await Task.CompletedTask;
     }
 }

@@ -1,43 +1,72 @@
-# D01 同步调用
+# D01 第一张账单
 
 第 1 周 · 第 1 天 · 约 45 分钟 · [学习约定](../../Disrupt学习计划.md) · [按需阅读](../../阅读资料.md#第-1-周)
 
-[课程目录](../../README.md) · [下一天：启动与汇合](../Day2/README.md)
+[课程目录](../../README.md) · [下一天：把计算交给线程](../Day2/README.md)
+
+收银台刚收到四笔订单。顾客等着看合计，程序什么时候才可以打印小票？今天先写一份能手算验证的程序。后面换成线程、任务或队列，都要拿它来对账。
+
+> **先预测**　金额依次为 100、200、50、150 分。如果小票只打印一次合计，它应该显示多少？加完第二笔时，程序里的累计金额又是多少？
 
 ## 开始前
 
-在 [Program.cs](Program.cs) 的 `Exercise` 区域开始，默认已调用 `AccumulateCore(1, 4)`。方法在 [Exercise.Part1.cs](Exercise.Part1.cs) 中。今天只看同步调用。
+在 [Program.cs](Program.cs) 中使用 `static void Main()`。本页代码都写在 `Main` 的花括号内。只需一个空方法体，入口写法见[写第一段程序](../../Disrupt学习计划.md#写第一段程序)。
 
-从仓库根目录运行 [ConcurrencyLab](ConcurrencyLab.csproj)（[项目入口](Program.cs)）：
+写好后，从仓库根目录运行 [ConcurrencyLab](ConcurrencyLab.csproj)。
 
 ```powershell
 dotnet run -c Release --project ./Week1/Day1/ConcurrencyLab.csproj
 ```
 
-## 今日实验
+## 1. 先在纸上记账
 
-在计算器上按下等号，拿到结果才做下一步。这就是今天的**同步调用**。运行起来的这个程序叫进程；其中沿着代码执行的一条路线叫线程。今天先只看主流程这一条。
+所有金额都用整数分。数组从下标 0 开始，第一笔的业务编号是 10。先填完最后一列，再碰键盘。
 
-1. 用下面三行替换 `Exercise` 区域的默认调用。先在纸上把 `AccumulateCore(1, 4)` 的每轮 `sum` 写出来，再运行。
+| 数组下标 | 订单编号 | 本笔金额（分） | 加完这笔的累计金额（分） |
+| ---: | ---: | ---: | ---: |
+| 0 | 10 | 100 | 100 |
+| 1 | 11 | 200 | |
+| 2 | 12 | 50 | |
+| 3 | 13 | 150 | |
+
+## 2. 写一个会返回合计的方法
+
+`Sum` 是写在 `Main` 里面的局部函数。`int[]` 表示一组整数，`long` 用来存累计值。读代码时先从 `Console.WriteLine("A 开始记账");` 往下走，遇到 `Sum(amounts)` 再进入函数。
 
 ```csharp
-Console.WriteLine("A：准备求和");
-long result = AccumulateCore(1, 4);
-Console.WriteLine($"B：得到 {result}");
+static long Sum(int[] amounts)
+{
+    long total = 0;
+    foreach (int amount in amounts)
+    {
+        total += amount;
+    }
+    return total;
+}
+
+int[] amounts = { 100, 200, 50, 150 };
+Console.WriteLine("A 开始记账");
+long result = Sum(amounts);
+Console.WriteLine($"B 小票合计 {result} 分");
 ```
 
-2. 在 `sum += i` 处打断点，观察 `i` 和 `sum`。执行到 `return` 后，下一行回到哪里？不使用调试器也可以在循环里临时打印这两个值。
-3. 把三行换成 `AccumulateSync();`，去掉循环里的打印。这个方法调用的是 `AccumulateCore(0, 100000)`。从 0 开始不改变和。用 `100000L * 100001 / 2` 复核，`L` 让乘法从一开始就用长整数。
+把 `Console.WriteLine($"本笔 {amount}，累计 {total}");` 临时放在 `total += amount;` 后、循环体内。再运行一次，把 A、四次累计、B 按实际顺序写在纸上。
 
-**过关**：小样本依次累加到 1、3、6、10；大样本是 5000050000。若控制台空白，先确认保存了文件、运行的是本项目且没有注释掉全部调用。今天不用比较速度。
+**想一想**　假设你在第二次循环后暂停程序，刚看到“本笔 200，累计 300”。此时 `long result = Sum(amounts);` 这句执行完了吗？B 能打印出 300 分吗？请把“打印 B”“执行 `return total`”“给 `result` 赋值”按实际顺序排列。
 
-**想一想：为什么第二行没有另写一条“等待完成”？**
+## 3. 合上例子改输入
+
+去掉临时日志。先试只有一笔的 `int[] amounts = { 70 };`，再试没有订单的 `int[] amounts = { };`。每轮都先写下预期。最后恢复四笔输入，保留手算表和 `Sum`，下一课还会用到。
 
 <details>
-<summary>先自己回答，再展开</summary>
+<summary>做完再展开，核对实验和思考题</summary>
 
-`AccumulateCore` 是普通的同步方法。它正常返回时，计算已经结束，返回值赋给 `result`，然后才会执行 B。如果方法抛出了未捕获的异常，B 就不会照常执行。
+**过关**　四个累计值依次为 100、300、350、500。A 在循环前，B 在循环后。单笔结果是 70，空数组结果是 0。
+
+**参考思路**　正在执行代码的一条路线叫**线程**。本例中，执行 `Main` 的线程进入 `Sum` 后，先跑完循环。加完第二笔时，300 是函数内的中间值，给 `result` 的赋值尚未完成。函数执行 `return total`，调用处才把 500 赋给 `result`，随后打印 B。普通的**同步调用**本身就保证这个先后顺序。
+
+明天把计算交给另一条线程。到时，启动计算和拿到结果就分成了两步。
 
 </details>
 
-[课程目录](../../README.md) · [下一天：启动与汇合](../Day2/README.md)
+[课程目录](../../README.md) · [下一天：把计算交给线程](../Day2/README.md)

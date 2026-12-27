@@ -1,13 +1,6 @@
-internal static partial class Program
+internal static class Program
 {
-    private static async Task Main()
+    private static void Main()
     {
-        // 互斥锁示例
-        // InterlockedExchangeSample();
-
-        // in使用示例
-        // InUseage();
-
-        await Task.CompletedTask;
     }
 }

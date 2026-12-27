@@ -1,25 +1,29 @@
-# 从第一条线程到 Disruptor
+# 用 C# 学并发与 Disruptor
 
-**[从第 1 天开始：只算 1 + 2 + 3 + 4](Week1/Day1/README.md)** · [学习方法与订单规则](Disrupt学习计划.md) · [按周查资料](阅读资料.md)
+**[开始第一课 · 第一张账单](Week1/Day1/README.md)**　[每日课表](#每日课表)　[自学手册](Disrupt学习计划.md)　[按周查资料](阅读资料.md)
 
-假设你会写简单的 C# 循环、方法和类，没学过线程、并发或 Disruptor。先把计算交给另一个人，接着让两个人共享一份账本，最后让一笔订单经过校验、计费和汇总。每次先用几笔能手算的数据检验自己的理解。
+一家小店有四笔订单。第一天，你写一个方法算合计。后来第五笔到了，但收银台和后台之间只能放四笔。第一笔还没处理完，能不能覆盖它？如果审计已经看完、计费还没看完呢？
 
-Disruptor 是一个让同一进程里的生产者和处理器通过环形缓冲区交接事件的库。它适合解决某些高频、有序的交接问题。课程也会用 .NET 自带的 Channel 做同样的工作，看看什么时候没必要引入它。
+这就是这门课从求和走到 Disruptor 的原因。Disruptor 让同一进程里的生产者和处理器通过一圈可复用的位置交接事件。你会亲手做一次满环、一次漏单和一次失败恢复，最后用 .NET 自带的 Channel 实现相同的订单业务，判断什么时候值得用哪种方案。
 
-## 怎么安排时间
+## 学到哪一步算学会
 
-每周 5 个学习日，共 **10 周、50 天**。前几天约 45～60 分钟，后面的实现与测量约 75～90 分钟。按各日估算共 59 小时，含手写、运行和自测，不含额外查资料或排查环境。每周另留一个机动时段，不安排第六课。遇到卡点就把后面的课顺延。
+适合会写简单 C# 循环、数组、方法和类，第一次学并发的人。课程分成四段，每段都以能独立完成的任务结束。
 
-- 第 1～3 周从零学并发。第 4 周第 2 天有[首个完整的 Disruptor 程序](Week4/Day2/README.md)。
-- 学完第 7 周，可以独立实现并验证一条小型内存流水线。第 8～10 周进一步读源码、做项目和验证选型。
-- **一天一个项目**。`Week1/Day1` 到 `Week10/Day5` 与下方课表一一对应。每个目录都有当天的 `README.md`、`Program.cs` 和独立的 `.csproj`。例如 D17 在 `Week4/Day2`。
+| 阶段 | 你要能独立做什么 | 用什么检查 |
+| --- | --- | --- |
+| 第 1～3 周 · 交接一份数据 | 解释结果何时可读，避免共享修改出错，写一个可反复使用的四格数组 | [第五笔来了](Week3/Day5/README.md#本周独立题) |
+| 第 4～5 周 · 用上 Disruptor | 让订单经过申请、填写、发布、处理和复用，给满环时的等待设期限 | [第五笔只能发布一次](Week5/Day5/README.md#本周独立题) |
+| 第 6～7 周 · 运行一条完整流水线 | 画出阶段依赖，分别处理正常、坏单和关机超时 | [关机时少了两笔成功记录](Week7/Day5/README.md#本周独立题) |
+| 第 8～10 周 · 解释和选型 | 用源码解释现象，让两种实现对账，再比较速度、资源和尾延迟 | [正确性验收](Week9/Day5/README.md)和[一页报告](Week10/Day5/README.md#一页报告模板) |
 
 ## 第一次运行
 
-安装 [.NET 10 SDK](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 或能构建 `net10.0` 的更新 SDK，确认有 .NET 10 运行时。可以打开 [LearningDisruptor.sln](LearningDisruptor.sln)。下列命令和所有讲义里的项目命令都从仓库根目录执行。
+每天一个独立的控制台项目。**从 D01 的空入口开始，后续只复用你自己做过的练习。** 每个项目起初只有一个空的 `Main`，直接运行会安静退出。需要复用代码时，按当天“开始前”的链接回看。之前写过的练习已单独放在[旧实现存档](Archive/README.md)，不参与课程项目的编译。
 
-1. 打开 [Program.cs](Week1/Day1/Program.cs)，默认入口计算 `AccumulateCore(1, 4)`，无需先修改文件。
-2. 运行下面的命令，最后应看到 `10`。第一次只需要第一个项目，不必先配完全部依赖。
+1. 准备 [.NET 10 SDK](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 或能构建 `net10.0` 的更新 SDK，并确认有 .NET 10 运行时。可以打开 [LearningDisruptor.sln](LearningDisruptor.sln)。
+2. 打开 [D01](Week1/Day1/README.md)，在纸上算出四次累计金额。按[入口示例](Disrupt学习计划.md#写第一段程序)写好自己的程序。
+3. 在仓库根目录运行下方命令。后续每课都有对应的命令。第 4 周才需要还原 Disruptor 6.0.1。
 
 ```powershell
 dotnet --list-sdks
@@ -27,106 +31,163 @@ dotnet --list-runtimes
 dotnet run -c Release --project ./Week1/Day1/ConcurrencyLab.csproj
 ```
 
-后面的空项目要按讲义自己写，构建通过并不表示练习已完成。第 4 周起使用 NuGet 的 `Disruptor 6.0.1`，首次还原需要可用包源。代码块标注为完整程序时，只替换对应的空入口；局部片段按位置加入，不要覆盖已有练习。
+## 每天怎么学
+
+- **读题先猜。** 先写下一个具体数字或日志顺序。拿不准时，写出两种可能。
+- **动手验证。** 先跑最小输入，再改一个条件。每次问自己，哪一行保证了这个结果？遇到纸上推演的死等场景，画图即可。
+- **自己作答。** 先答“想一想”，再展开文末的核对区。建议打开 Markdown 预览，提示和答案可以分别展开。直接看源文件时，读到答案区就先停下来。
+- **换一道题。** 每周第 5 课有一道独立题。只看题目，先自己做。若卡住，回看题目下方的指定练习，再回到原题。下周第一课开始前，用两分钟重新讲一遍最容易出错的那一步。
+
+每天在自己的笔记里保留下面几行。能用代码解释一个结果，并预测换个输入会发生什么，就可以往下走。
+
+```text
+D__  输入和运行命令
+我预测 ______，依据是 ______。
+实测 ______。只改 ______ 后，结果变成 ______。
+我对“想一想”的回答是 ______。能验证这句话的代码是 ______。
+还有一个本次实验不能证明的结论是 ______。
+```
 
 ## 每日课表
 
-### 第 1 周：一段工作什么时候结束
+每周 5 课，共 10 周。日课约 45～90 分钟，表中基础练习合计约 59 小时。独立题、补课和排错另留时间。首次接触某个概念时，可把阅读和动手分成两次完成。
 
-从手算 1 到 4 的和开始。能用同步调用、线程和任务得到相同结果，解释异常从哪里传回来。本周约 5 小时。
+### 第 1 周 · 收银台什么时候能打印小票
 
-- [D01 同步调用](Week1/Day1/README.md) · 45 分钟 · [ConcurrencyLab](Week1/Day1/ConcurrencyLab.csproj)
-- [D02 启动与汇合](Week1/Day2/README.md) · 60 分钟 · [ThreadJoinLab](Week1/Day2/ThreadJoinLab.csproj)
-- [D03 用任务取回结果](Week1/Day3/README.md) · 60 分钟 · [TaskResultLab](Week1/Day3/TaskResultLab.csproj)
-- [D04 异步等待](Week1/Day4/README.md) · 60 分钟 · [AsyncAwaitLab](Week1/Day4/AsyncAwaitLab.csproj)
-- [D05 等齐与观察异常](Week1/Day5/README.md) · 75 分钟 · [WhenAllLab](Week1/Day5/WhenAllLab.csproj)
+把一张账单交给同步方法、线程和任务。三种写法用同一组金额对账，再弄清哪里能取得结果，哪里能观察失败。
 
-### 第 2 周：两个人同时改一份数据
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D01 第一张账单](Week1/Day1/README.md) | 算出四笔订单的累计金额，验证空输入。 | 45 分钟 |
+| [D02 把计算交给线程](Week1/Day2/README.md) | 画出主流程与工作线程两列顺序图。 | 60 分钟 |
+| [D03 用任务取回结果](Week1/Day3/README.md) | 比较先启动两项与先等完一项再启动下一项。 | 60 分钟 |
+| [D04 等待时谁能继续做事](Week1/Day4/README.md) | 控制确认时机，解释两次不同的打印顺序。 | 60 分钟 |
+| [D05 等齐两份结果再出账](Week1/Day5/README.md) | 独立拆账，发现重复，并演练一份失败。 | 75 分钟 |
 
-亲手制造一次丢更新，再决定何时需要锁、原子操作或通知。本周约 5 小时 30 分钟。
+[本周独立题 · 小票多了一笔](Week1/Day5/README.md#本周独立题)
 
-- [D06 丢掉的一次加法](Week2/Day1/README.md) · 60 分钟 · [RaceConditionLab](Week2/Day1/RaceConditionLab.csproj)
-- [D07 锁住完整的一步](Week2/Day2/README.md) · 75 分钟 · [SharedStateLab](Week2/Day2/SharedStateLab.csproj)
-- [D08 原子操作](Week2/Day3/README.md) · 60 分钟 · [AtomicOperationsLab](Week2/Day3/AtomicOperationsLab.csproj)
-- [D09 收到通知再读](Week2/Day4/README.md) · 60 分钟 · [SignalLab](Week2/Day4/SignalLab.csproj)
-- [D10 先写内容再发布](Week2/Day5/README.md) · 75 分钟 · [VisibilityLab](Week2/Day5/VisibilityLab.csproj)
+### 第 2 周 · 两个任务能不能共用一份账
 
-### 第 3 周：用有限的空间接力
+等两个任务结束后，总数仍可能错。先用两笔订单稳定重现这个问题，再选择锁、原子更新或通知。
 
-用 Channel 体验满、空、结束和取消，再用四格数组解释安全复用。本周约 5 小时 15 分钟。
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D06 丢掉的一次加法](Week2/Day1/README.md) | 画出两次加一只增加一的执行顺序。 | 60 分钟 |
+| [D07 把检查和扣款锁在一起](Week2/Day2/README.md) | 自行决定储值卡的锁应该覆盖哪些语句。 | 75 分钟 |
+| [D08 原子操作](Week2/Day3/README.md) | 用旧值判断哪一笔订单领到了最后一张券。 | 60 分钟 |
+| [D09 收到通知再读](Week2/Day4/README.md) | 比较早到和晚到的读者，验证漏通知时的行为。 | 60 分钟 |
+| [D10 先写内容再发布](Week2/Day5/README.md) | 区分发布与更新，证明一次标记不能存两笔。 | 75 分钟 |
 
-- [D11 第一条队列](Week3/Day1/README.md) · 60 分钟 · [ChannelLab](Week3/Day1/ChannelLab.csproj)
-- [D12 满了就等](Week3/Day2/README.md) · 75 分钟 · [ChannelBackpressureLab](Week3/Day2/ChannelBackpressureLab.csproj)
-- [D13 取消与正常完成](Week3/Day3/README.md) · 60 分钟 · [ChannelCancellationLab](Week3/Day3/ChannelCancellationLab.csproj)
-- [D14 序号与下标](Week3/Day4/README.md) · 45 分钟 · [RingIndexLab](Week3/Day4/RingIndexLab.csproj)
-- [D15 空满与安全复用](Week3/Day5/README.md) · 75 分钟 · [RingBufferLab](Week3/Day5/RingBufferLab.csproj)
+[本周独立题 · 两张订单抢用一张卡](Week2/Day5/README.md#本周独立题)
 
-### 第 4 周：第一条 Disruptor 流水线
+### 第 3 周 · 第五笔来了，放在哪里
 
-先亲自调用处理器，再让框架接手。能发一笔、收一笔、正常停止，并处置写到一半的订单。本周约 5 小时 30 分钟。
+先用有界 Channel 看见满、空和结束，再用一个单线程数组重现容量限制。到这里要能手算出什么时候可以重用一格。
 
-- [D16 先手动处理一笔](Week4/Day1/README.md) · 45 分钟 · [OrderEventLab](Week4/Day1/OrderEventLab.csproj)
-- [D17 第一次真正发布](Week4/Day2/README.md) · 75 分钟 · [OrderPipeline](Week4/Day2/OrderPipeline.csproj)
-- [D18 怎样知道全部处理完](Week4/Day3/README.md) · 75 分钟 · [ConsumptionCheckLab](Week4/Day3/ConsumptionCheckLab.csproj)
-- [D19 申请不等于发布](Week4/Day4/README.md) · 60 分钟 · [PublishProtocolLab](Week4/Day4/PublishProtocolLab.csproj)
-- [D20 填到一半出错](Week4/Day5/README.md) · 75 分钟 · [FillFailureLab](Week4/Day5/FillFailureLab.csproj)
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D11 第一条队列](Week3/Day1/README.md) | 记录成功写入的编号与实际读出的编号。 | 60 分钟 |
+| [D12 满了就等](Week3/Day2/README.md) | 让第二笔确定地等待，找出谁会腾位。 | 75 分钟 |
+| [D13 取消与正常完成](Week3/Day3/README.md) | 取消一次等待，再核对已经写入的存量。 | 60 分钟 |
+| [D14 序号与下标](Week3/Day4/README.md) | 画出订单编号、交接序号、下标的关系。 | 45 分钟 |
+| [D15 空满与安全复用](Week3/Day5/README.md) | 写出四格数组的存取规则，验证空满和回绕。 | 75 分钟 |
 
-### 第 5 周：复用、批量与背压
+[本周独立题 · 第五笔来了](Week3/Day5/README.md#本周独立题)
 
-观察同一对象怎样换成下一笔订单。让环真正填满，为下一笔选择拒绝或等待。本周约 5 小时 45 分钟。
+### 第 4 周 · 第一条 Disruptor 流水线
 
-- [D21 找到回绕的那一格](Week5/Day1/README.md) · 60 分钟 · [SequenceWrapLab](Week5/Day1/SequenceWrapLab.csproj)
-- [D22 保留值还是保留引用](Week5/Day2/README.md) · 60 分钟 · [EventSnapshotLab](Week5/Day2/EventSnapshotLab.csproj)
-- [D23 两种批次](Week5/Day3/README.md) · 75 分钟 · [BatchingLab](Week5/Day3/BatchingLab.csproj)
-- [D24 让环确定地变满](Week5/Day4/README.md) · 75 分钟 · [BackpressureLab](Week5/Day4/BackpressureLab.csproj)
-- [D25 给等待设预算](Week5/Day5/README.md) · 75 分钟 · [PublishDeadlineLab](Week5/Day5/PublishDeadlineLab.csproj)
+上一周自己管理数组，这一周让框架管理交接。先把一笔订单完整送达，再分别处理没有申请和申请后失败。
 
-### 第 6 周：谁要等谁
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D16 先手动处理一笔](Week4/Day1/README.md) | 在同一线程直接把一笔订单交给处理器。 | 45 分钟 |
+| [D17 第一次真正发布](Week4/Day2/README.md) | 让框架回调一次，验证就绪、发布和关闭。 | 75 分钟 |
+| [D18 怎样知道全部处理完](Week4/Day3/README.md) | 用空输入、单笔和故意重复的编号检查结果。 | 75 分钟 |
+| [D19 申请不等于发布](Week4/Day4/README.md) | 记录申请前后和发布前后的单写者游标。 | 60 分钟 |
+| [D20 填到一半出错](Week4/Day5/README.md) | 分开核对拒绝、填充失败和正常完成。 | 75 分钟 |
 
-让审计和计费读同一笔，再试串行和分支汇合。用实际结果验证依赖。本周约 6 小时 15 分钟。
+[本周独立题 · 对上两本账](Week4/Day5/README.md#本周独立题)
 
-- [D26 广播和分工](Week6/Day1/README.md) · 60 分钟 · [MulticastLab](Week6/Day1/MulticastLab.csproj)
-- [D27 最慢的人决定复用](Week6/Day2/README.md) · 75 分钟 · [SlowConsumerLab](Week6/Day2/SlowConsumerLab.csproj)
-- [D28 用依赖保证先后](Week6/Day3/README.md) · 75 分钟 · [SerialPipelineLab](Week6/Day3/SerialPipelineLab.csproj)
-- [D29 找到真正的完成点](Week6/Day4/README.md) · 75 分钟 · [PipelineSummaryLab](Week6/Day4/PipelineSummaryLab.csproj)
-- [D30 哪些事可以并行](Week6/Day5/README.md) · 90 分钟 · [DiamondPipelineLab](Week6/Day5/DiamondPipelineLab.csproj)
+### 第 5 周 · 格子用过之后怎么办
 
-### 第 7 周：多个入口与异常收尾
+用四格环跑完多圈订单。验证旧数据什么时候会被覆盖，再让慢处理器真正填满环，处理等待超时。
 
-用业务编号发现重复和漏单。分别演练正常结束、失败后继续、关机超时后恢复。本周约 6 小时 15 分钟。
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D21 找到回绕的那一格](Week5/Day1/README.md) | 数工厂调用，检查同一格是否复用同一个对象。 | 60 分钟 |
+| [D22 保留值还是保留引用](Week5/Day2/README.md) | 比较保留引用和复制值，修复残留字段。 | 60 分钟 |
+| [D23 两种批次](Week5/Day3/README.md) | 分别记录生产区间和消费批次。 | 75 分钟 |
+| [D24 让环确定地变满](Week5/Day4/README.md) | 固定暂停窗口，安全地让一次申请失败。 | 75 分钟 |
+| [D25 给等待设预算](Week5/Day5/README.md) | 给同一笔重试设总期限，核对只发布一次。 | 75 分钟 |
 
-- [D31 两个生产者](Week7/Day1/README.md) · 75 分钟 · [MultiProducerLab](Week7/Day1/MultiProducerLab.csproj)
-- [D32 如何发现重复与丢失](Week7/Day2/README.md) · 75 分钟 · [DeliveryCheckLab](Week7/Day2/DeliveryCheckLab.csproj)
-- [D33 正常收工](Week7/Day3/README.md) · 60 分钟 · [ShutdownLab](Week7/Day3/ShutdownLab.csproj)
-- [D34 记录失败后继续](Week7/Day4/README.md) · 90 分钟 · [HandlerFailureLab](Week7/Day4/HandlerFailureLab.csproj)
-- [D35 关闭超时与恢复](Week7/Day5/README.md) · 75 分钟 · [ExceptionShutdownLab](Week7/Day5/ExceptionShutdownLab.csproj)
+[本周独立题 · 给第五笔一次重试机会](Week5/Day5/README.md#本周独立题)
 
-### 第 8 周：读懂五处关键源码
+### 第 6 周 · 审计、校验和计费谁等谁
 
-从已经见过的现象反查 6.0.1 的具体方法。每次只追一条路径，不要求通读框架。本周约 6 小时。
+先决定每个阶段需要读写哪些字段，再画依赖。最后用不同金额的订单验证拆成两条支路仍算出同一本账。
 
-- [D36 从工厂追到格子](Week8/Day1/README.md) · 60 分钟 · [RingBufferInternalsLab](Week8/Day1/RingBufferInternalsLab.csproj)
-- [D37 复用前的检查](Week8/Day2/README.md) · 75 分钟 · [SingleSequencerLab](Week8/Day2/SingleSequencerLab.csproj)
-- [D38 发布缺口](Week8/Day3/README.md) · 75 分钟 · [MultiSequencerLab](Week8/Day3/MultiSequencerLab.csproj)
-- [D39 消费循环的进度](Week8/Day4/README.md) · 75 分钟 · [EventProcessorLab](Week8/Day4/EventProcessorLab.csproj)
-- [D40 等待策略和处理器时间](Week8/Day5/README.md) · 75 分钟 · [WaitStrategyLab](Week8/Day5/WaitStrategyLab.csproj)
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D26 广播和分工](Week6/Day1/README.md) | 比较两人都收到与两人分着取。 | 60 分钟 |
+| [D27 最慢的人决定复用](Week6/Day2/README.md) | 让一个人落后，定位谁限制了复用。 | 75 分钟 |
+| [D28 用依赖保证先后](Week6/Day3/README.md) | 让收费只处理已经完成校验的订单。 | 75 分钟 |
+| [D29 找到真正的完成点](Week6/Day4/README.md) | 让末端独占账本，和单线程参考值对照。 | 75 分钟 |
+| [D30 哪些事可以并行](Week6/Day5/README.md) | 拆开校验和报价，再合并核对费用。 | 90 分钟 |
 
-### 第 9 周：让两种实现算出同一本账
+[本周独立题 · 让两种连接方式算同一张小票](Week6/Day5/README.md#本周独立题)
 
-先写单线程参考版，再做单处理器 Disruptor 和单读者 Channel，用同一组正常与失败输入验收。本周约 6 小时 30 分钟。
+### 第 7 周 · 出现漏单、坏单或关机超时
 
-- [D41 先有标准答案](Week9/Day1/README.md) · 60 分钟 · [ReferenceLedgerLab](Week9/Day1/ReferenceLedgerLab.csproj)
-- [D42 合成单处理器版本](Week9/Day2/README.md) · 90 分钟 · [FullOrderPipeline](Week9/Day2/FullOrderPipeline.csproj)
-- [D43 把失败也算进结果](Week9/Day3/README.md) · 75 分钟 · [OrderFailureLab](Week9/Day3/OrderFailureLab.csproj)
-- [D44 一写一读的对照组](Week9/Day4/README.md) · 90 分钟 · [ChannelPipeline](Week9/Day4/ChannelPipeline.csproj)
-- [D45 先验收再计时](Week9/Day5/README.md) · 75 分钟 · [PipelineParityLab](Week9/Day5/PipelineParityLab.csproj)
+用两家店的订单识别业务身份，再单独演练三种收尾路径。能区分处理中、失败和已完成，是入门阶段的验收目标。
 
-### 第 10 周：用数据做选择
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D31 两个生产者](Week7/Day1/README.md) | 识别跨店交错与店内顺序。 | 75 分钟 |
+| [D32 如何发现重复与丢失](Week7/Day2/README.md) | 注入一次重复，找出缺失和重复的业务编号。 | 75 分钟 |
+| [D33 正常收工](Week7/Day3/README.md) | 分别观察发布结束、业务结束和关闭通知。 | 60 分钟 |
+| [D34 记录失败后继续](Week7/Day4/README.md) | 让中间或最后一笔出错，记录后继续。 | 90 分钟 |
+| [D35 关闭超时与恢复](Week7/Day5/README.md) | 先让关机超时，再放行并核对最终结果。 | 75 分钟 |
 
-比较完成速度、资源和尾延迟。交一份能复现的选择理由，允许结论是证据不足。本周约 7 小时。
+[本周独立题 · 关机时少了两笔成功记录](Week7/Day5/README.md#本周独立题)
 
-- [D46 完成吞吐量](Week10/Day1/README.md) · 90 分钟 · [ThroughputBenchmark](Week10/Day1/ThroughputBenchmark.csproj)
-- [D47 速度的资源成本](Week10/Day2/README.md) · 75 分钟 · [ResourceBenchmark](Week10/Day2/ResourceBenchmark.csproj)
-- [D48 从单笔到尾延迟](Week10/Day3/README.md) · 90 分钟 · [LatencyBenchmark](Week10/Day3/LatencyBenchmark.csproj)
-- [D49 匀速和突发](Week10/Day4/README.md) · 90 分钟 · [LatencyBurstBenchmark](Week10/Day4/LatencyBurstBenchmark.csproj)
-- [D50 能解释自己的选择](Week10/Day5/README.md) · 75 分钟 · [SelectionReview](Week10/Day5/SelectionReview.csproj)
+### 第 8 周 · 从现象追到源码
+
+每课只查一条执行路径。用一个已观察到的现象、一处关键方法和一个边界例子解释它。
+
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D36 从工厂追到格子](Week8/Day1/README.md) | 定位事件创建和按序号索引的两个位置。 | 60 分钟 |
+| [D37 复用前的检查](Week8/Day2/README.md) | 手算单写者的回绕边界，再找容量判断。 | 75 分钟 |
+| [D38 发布缺口](Week8/Day3/README.md) | 造出一个发布缺口，追踪连续可读上界。 | 75 分钟 |
+| [D39 消费循环的进度](Week8/Day4/README.md) | 比较正常批尾和异常后的进度更新。 | 75 分钟 |
+| [D40 等待策略和处理器时间](Week8/Day5/README.md) | 用源码和空闲 CPU 时间解释等待策略。 | 75 分钟 |
+
+[本周独立题 · 为什么编号 15 还读不到](Week8/Day5/README.md#本周独立题)
+
+### 第 9 周 · 同一套业务，两种实现
+
+给参考账本、Disruptor 和 Channel 输入同一批订单。先检查业务编号，再对账，保留失败样本作为回归测试。
+
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D41 先有标准答案](Week9/Day1/README.md) | 从手算结果写出独立参考函数和逐笔账本。 | 60 分钟 |
+| [D42 合成单处理器版本](Week9/Day2/README.md) | 在单个处理器中记账，注入一笔错误金额。 | 90 分钟 |
+| [D43 把失败也算进结果](Week9/Day3/README.md) | 核对进入处理器和进入账本的两份编号。 | 75 分钟 |
+| [D44 一写一读的对照组](Week9/Day4/README.md) | 让一写一读的有界通道使用同一份账本规则。 | 90 分钟 |
+| [D45 先验收再计时](Week9/Day5/README.md) | 验收边界、故障、大样本和五笔小票。 | 75 分钟 |
+
+[本周独立题 · 换输入，验收同一个账本](Week9/Day5/README.md#本周独立题)
+
+### 第 10 周 · 拿数据做选择
+
+先确认要比较什么，再在同一台机器上测量。每轮保留原始数据，最后向一位没做过实验的人解释你的选择。
+
+| 日课 | 动手目标 | 预计用时 |
+| --- | --- | ---: |
+| [D46 完成吞吐量](Week10/Day1/README.md) | 分别记录发送结束与业务完成的时间。 | 90 分钟 |
+| [D47 速度的资源成本](Week10/Day2/README.md) | 复算进程 CPU 时间和每笔分配。 | 75 分钟 |
+| [D48 从单笔到尾延迟](Week10/Day3/README.md) | 用小样本验证 P99，再测实际订单。 | 90 分钟 |
+| [D49 匀速和突发](Week10/Day4/README.md) | 把发送迟到与发出后的等待分开。 | 90 分钟 |
+| [D50 能解释自己的选择](Week10/Day5/README.md) | 交一页报告，再用一项新需求挑战结论。 | 75 分钟 |
+
+[本周独立题 · 给结论找一个反例](Week10/Day5/README.md#本周独立题)

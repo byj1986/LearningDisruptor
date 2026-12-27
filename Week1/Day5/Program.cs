@@ -1,11 +1,6 @@
-internal static partial class Program
+internal static class Program
 {
-    private static async Task Main()
+    private static void Main()
     {
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
-
-        await AccumulateCompareV5();
-        // await AccumulateCompare();
-        // await AcceptanceChecklist();
     }
 }
